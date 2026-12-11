@@ -1,0 +1,25 @@
+{
+  "name": "duskline",
+  "version": "1.0.0",
+  "description": "Third-person rooftop co-op roguelike",
+  "main": "server.js",
+  "scripts": {
+    "test": "node test.js && node sessions-test.js",
+    "start": "node server.js",
+    "balance": "node balance.js",
+    "network": "node network-test.js",
+    "build": "node build.js"
+  },
+  "type": "module",
+  "dependencies": {
+    "three": "^0.187.0",
+    "ws": "^8.23.2"
+  },
+  "private": true,
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "engines": {
+    "node": ">=22.16"
+  }
+}

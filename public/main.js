@@ -1,0 +1,679 @@
+import { heroes, keys, loot, items, fusions, districts, bosses } from './data.js'
+import { icon } from './icons.js'
+import { World } from './world.js'
+const offline = window.dusklineOffline
+const art = (i) => (offline ? offline.portraits[i] : '/art/' + i + '.png')
+const $ = (id) => document.getElementById(id),
+  btn = (a, label, g = 'outline') => '<button class="' + g + '" data-act="' + a + '">' + label + '</button>'
+let h = 0,
+  me,
+  sock,
+  room,
+  view = 'menu',
+  game,
+  world,
+  solo = false,
+  paused = false,
+  modal = '',
+  code = new URL(location.href).searchParams.get('join')
+let muted = localStorage.mute === 'true',
+  sens = +(localStorage.sensitivity || 1),
+  audio,
+  input = {},
+  yaw = 0,
+  pitch = -0.12,
+  toastTimer,
+  bannerTimer,
+  lastSend = 0
+const send = (t, data = {}) =>
+  sock?.readyState === 1 ? sock.send(JSON.stringify({ t, ...data })) : toast('Connecting to server…')
+const mine = () => game?.ps.find((p) => p.id === me)
+function toast(s) {
+  $('toast').textContent = s
+  $('toast').hidden = false
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => ($('toast').hidden = true), 2600)
+}
+function sound(freq = 270, duration = 0.1, vol = 0.04, end = 60, type = 'triangle') {
+  if (muted || !audio) return
+  let o = audio.createOscillator(),
+    g = audio.createGain(),
+    t = audio.currentTime
+  o.type = type
+  o.frequency.value = freq
+  o.frequency.exponentialRampToValueAtTime(end, t + duration)
+  g.gain.setValueAtTime(vol, t)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + duration)
+  o.connect(g)
+  g.connect(audio.destination)
+  o.start()
+  o.stop(t + duration)
+}
+function unlock() {
+  if (!audio) audio = new AudioContext()
+  if (audio.state === 'suspended') audio.resume()
+}
+function portrait(i) {
+  let [x, y] = [
+    [66, 29],
+    [65, 26],
+    [63, 26],
+    [66, 25],
+    [66, 28],
+    [64, 28],
+  ][i]
+  return (
+    '<span class="portrait"><img src="' +
+    art(i) +
+    '" style="left:' +
+    (50 - 3.05 * x) +
+    '%;top:' +
+    (42 - 1.95 * y) +
+    '%"></span>'
+  )
+}
+function skill(i, k, ingame = false) {
+  let [name, desc, ic, cd] = heroes[i].kit[k]
+  return (
+    '<div class="skill" tabindex="0"><div>' +
+    icon(ic) +
+    (ingame ? '<b id="cd' + k + '"></b>' : '') +
+    '</div><label>' +
+    keys[k] +
+    '</label><div class="pop"><strong>' +
+    name +
+    (cd ? ' · ' + cd + 's' : '') +
+    '</strong>' +
+    desc +
+    '</div></div>'
+  )
+}
+function select(i) {
+  h = (i + 6) % 6
+  const a = heroes[h]
+  $('art').style.backgroundImage = 'url(' + art(h) + ')'
+  $('info').innerHTML =
+    '<div class="role">' +
+    icon(a.kit[0][2]) +
+    a.role +
+    '<span></span><em>' +
+    [1, 2, 3].map((j) => '<i class="' + (j <= a.difficulty ? 'lit' : '') + '"></i>').join('') +
+    '</em><b>' +
+    ['Easy', 'Medium', 'Hard'][a.difficulty - 1] +
+    '</b></div><h1>' +
+    a.name.toUpperCase() +
+    '</h1><p>' +
+    a.bio +
+    '</p><div class="kit">' +
+    keys.map((_, k) => skill(h, k)).join('') +
+    '</div>'
+  $('count').textContent = '0' + (h + 1) + ' / 06'
+  document.querySelectorAll('.hero').forEach((b, i) => {
+    b.classList.toggle('selected', h === i)
+    b.setAttribute('aria-pressed', h === i)
+  })
+}
+document.querySelectorAll('[data-icon]').forEach((e) => (e.innerHTML = icon(e.dataset.icon)))
+$('roster').innerHTML = heroes
+  .map(
+    (a, i) =>
+      '<button data-hero="' + i + '" class="hero">' + portrait(i) + a.name.toUpperCase() + '</button>',
+  )
+  .join('')
+$('sparks').innerHTML = Array.from(
+  { length: 64 },
+  () =>
+    '<i style="left:' +
+    Math.random() * 100 +
+    '%;width:2px;height:4px;animation-duration:' +
+    (6 + Math.random() * 9) +
+    's;animation-delay:-' +
+    Math.random() * 12 +
+    's"></i>',
+).join('')
+select(0)
+function toggleSound() {
+  muted = !muted
+  localStorage.mute = muted
+  updateSound()
+  sound()
+}
+function updateSound() {
+  $('sound').innerHTML = icon(muted ? 'mute' : 'sound')
+  if ($('audio')) $('audio').textContent = muted ? 'Sound off' : 'Sound on'
+}
+updateSound()
+function panel(title, body, type, close = true) {
+  modal = type
+  $('overlay').hidden = false
+  $('overlay').innerHTML =
+    '<section class="panel">' +
+    (close ? btn('close', icon('close'), 'close') : '') +
+    '<div class="meta">Duskline</div><h2>' +
+    title +
+    '</h2>' +
+    body +
+    '</section>'
+}
+const controls =
+  '<div class="rows">' +
+  [
+    ['W A S D', 'Move and steer in the air'],
+    ['Mouse', 'Aim · hold left click to attack'],
+    ['RMB / E / Q', 'Two skills and your ultimate'],
+    ['Space', 'Hold to bunny hop · tap again to double jump'],
+    ['Shift', 'Dash in any direction, even in midair'],
+    ['C', 'Slide to carry speed · fast-fall in midair'],
+    ['Tab / Esc', 'Inspect build / open menu'],
+  ]
+    .map(([a, b]) => '<div><b>' + a + '</b>' + b + '</div>')
+    .join('') +
+  '</div>'
+$('guide').onclick = () =>
+  panel(
+    'How to play',
+    'Clear nine waves across three districts. Defeat a boss every third wave and draft relics between fights. Defeat resets the run.' +
+      controls +
+      '<p>Use glowing pads for height. Dodge red rings or jump over them. Stand within 5 m of a downed ally for 2 seconds to revive them.</p>' +
+      btn('close', 'Got it', 'gold'),
+    'guide',
+  )
+function prefs() {
+  return (
+    '<div class="row"><span>Look sensitivity</span><input aria-label="Look sensitivity" type="range" min=".2" max="2.5" step=".05" value="' +
+    sens +
+    '"><span id="value">' +
+    sens.toFixed(2) +
+    '</span></div><div class="row">' +
+    btn('sound', muted ? 'Sound off' : 'Sound on', 'outline sound') +
+    btn('full', 'Fullscreen') +
+    '</div>'
+  )
+}
+$('settings').onclick = () => panel('Settings', prefs(), 'settings')
+$('sound').onclick = toggleSound
+document.oninput = (e) => {
+  if (e.target.type === 'range') {
+    localStorage.sensitivity = sens = +e.target.value
+    $('value').textContent = sens.toFixed(2)
+  }
+}
+function online() {
+  panel(
+    'Play co-op',
+    '<p>Host a squad for up to four players. Everyone joins the same server through your invite link.</p>' +
+      btn('host', 'Create room', 'gold') +
+      '<div class="row"><input id="code" maxlength="4" inputmode="numeric" placeholder="Room code" aria-label="Room code">' +
+      btn('join', 'Join room') +
+      '</div>',
+    'online',
+  )
+  if (code) $('code').value = code
+}
+function lobby() {
+  let host = room.players[0].id === me,
+    invite = (room.lan || location.origin) + '/?join=' + room.code
+  panel(
+    'Room ' + room.code,
+    '<div class="rows">' +
+      room.players
+        .map(
+          (p, i) =>
+            '<div>' +
+            portrait(p.h) +
+            '<b>' +
+            heroes[p.h].name +
+            '</b>' +
+            (p.id === me ? 'You ' : '') +
+            (i === 0 ? ' · Host' : '') +
+            '</div>',
+        )
+        .join('') +
+      '</div><p>' +
+      room.players.length +
+      ' / 4 players' +
+      (host ? '' : ' · Waiting for host') +
+      '</p><input id="invite" readonly value="' +
+      invite +
+      '"><div class="row">' +
+      btn('copy', 'Copy link') +
+      (host ? btn('start', 'Start run', 'gold') : '') +
+      '</div>',
+    'lobby',
+  )
+}
+function hide() {
+  modal = ''
+  $('overlay').hidden = true
+  $('overlay').innerHTML = ''
+}
+function lock() {
+  if (!document.pointerLockElement) document.body.requestPointerLock?.()?.catch(() => {})
+}
+function resetInput() {
+  input = {}
+  if (view === 'play') sendInput()
+}
+function pause() {
+  if (paused || view !== 'play') return
+  paused = true
+  resetInput()
+  document.exitPointerLock()
+  if (solo) send('pause', { on: true })
+  panel(
+    solo ? 'Paused' : 'Run in progress',
+    controls +
+      prefs() +
+      '<div class="row">' +
+      btn('leave', 'Leave run') +
+      btn('resume', 'Resume', 'gold') +
+      '</div>',
+    'pause',
+    false,
+  )
+}
+function resume() {
+  hide()
+  paused = false
+  if (solo) send('pause', { on: false })
+  lock()
+}
+function menu() {
+  send('leave')
+  hide()
+  view = 'menu'
+  paused = false
+  game = room = null
+  input = {}
+  document.exitPointerLock()
+  $('hud').hidden = true
+  $('menu').hidden = false
+  if (world) world.canvas.hidden = true
+}
+function ready() {
+  try {
+    world ??= new World()
+    world.canvas.hidden = false
+    lock()
+    return true
+  } catch (e) {
+    toast('3D graphics unavailable. Enable WebGL 2 in your browser.')
+    console.error(e)
+    return false
+  }
+}
+document.addEventListener('click', async (e) => {
+  unlock()
+  let el = e.target.closest('button')
+  if (!el) {
+    if (view === 'play' && !modal) lock()
+    return
+  }
+  sound(430, 0.09, 0.035, 200)
+  if (el.dataset.hero != null) {
+    select(+el.dataset.hero)
+    return
+  }
+  const a = el.dataset.act
+  if (a === 'close') {
+    if (room) menu()
+    else hide()
+  }
+  if (a === 'online') {
+    if (code) send('join', { h, code })
+    else online()
+  }
+  if (a === 'sound') {
+    toggleSound()
+    el.textContent = muted ? 'Sound off' : 'Sound on'
+  }
+  if (a === 'full') {
+    if (document.fullscreenElement) document.exitFullscreen()
+    else document.documentElement.requestFullscreen().catch(() => {})
+  }
+  if (a === 'leave') menu()
+  if (a === 'resume') resume()
+  if (a === 'copy') {
+    $('invite').select()
+    try {
+      await navigator.clipboard.writeText($('invite').value)
+      toast('Invite link copied')
+    } catch {
+      if (document.execCommand('copy')) toast('Invite link copied')
+    }
+  }
+  if (a === 'solo' || a === 'start') {
+    if (sock.readyState === 1 && ready()) send(a, { h })
+    else if (sock.readyState !== 1) toast('Reconnecting…')
+  }
+  if (a === 'host' || a === 'join') send(a, { h, code: $('code').value.trim() })
+  if (el.dataset.loot) {
+    send('pick', { key: el.dataset.loot })
+    lock()
+  }
+})
+function connect() {
+  sock = offline
+    ? offline.connect()
+    : new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host)
+  sock.onclose = () => {
+    if (view !== 'menu' || room) {
+      menu()
+      toast('Disconnected. Reconnecting…')
+    }
+    setTimeout(connect, 1500)
+  }
+  sock.onmessage = (e) => {
+    let m = JSON.parse(e.data)
+    if (m.t === 'id') me = m.id
+    if (m.t === 'error') {
+      if (code) {
+        code = null
+        online()
+      }
+      toast(m.msg)
+    }
+    if (m.t === 'room') {
+      code = null
+      $('coop').innerHTML = icon('party') + ' CO-OP'
+      $('play').innerHTML = 'START RUN ' + icon('arrow')
+      room = m
+      lobby()
+    }
+    if (m.t === 'begin') {
+      solo = m.solo
+      game = null
+      view = 'begin'
+      paused = false
+      hide()
+      if (!ready()) menu()
+    }
+    if (m.t === 'state' && view !== 'menu') receive(m)
+  }
+}
+if (offline) {
+  $('coop').hidden = true
+  code = null
+}
+connect()
+if (code && /^\d{4}$/.test(code)) {
+  $('coop').textContent = 'JOIN ' + code
+  $('play').textContent = 'PLAY SOLO'
+  history.replaceState(null, '', '/')
+}
+function receive(m) {
+  const old = game
+  game = m
+  if (!mine()) return
+  if (view !== m.state || old?.wave !== m.wave) {
+    view = m.state
+    paused = false
+    input = {}
+    hide()
+    if (view === 'play') {
+      yaw = 0
+      pitch = -0.12
+      $('menu').hidden = true
+      $('hud').hidden = false
+      world.reset(Math.floor((m.wave - 1) / 3))
+      $('powers').innerHTML =
+        keys.map((_, i) => skill(h, i, true)).join('') +
+        '<div class="skill"><div>' +
+        icon('dash') +
+        '<b id="cd4"></b></div><label>SHIFT</label></div>'
+      $('bag').innerHTML = Object.entries(mine().items)
+        .map(([k, v]) => '<span>' + icon(loot(k, h)[2]) + ' ×' + v + '</span>')
+        .join('')
+      $('banner').innerHTML = '<small>' + districts[Math.floor((m.wave - 1) / 3)] + '</small>Wave ' + m.wave
+      let unlocked = combos(mine()).find(
+        (pair) =>
+          !old?.ps.find((p) => p.id === me)?.items[pair[0]] ||
+          !old?.ps.find((p) => p.id === me)?.items[pair[1]],
+      )
+      if (unlocked) $('banner').innerHTML += '<small>✦ ' + unlocked[2] + ' activated</small>'
+      clearTimeout(bannerTimer)
+      bannerTimer = setTimeout(() => ($('banner').textContent = ''), 1800)
+      world.update(m, mine(), true)
+      sound(120, 0.6, 0.05, 360)
+    } else {
+      document.exitPointerLock()
+      $('hud').hidden = true
+      if (view === 'draft') draft()
+      else summary()
+    }
+  }
+  if (view === 'play') {
+    world.update(m, mine())
+    hud()
+    for (let e of m.events) {
+      if (e.id === me && e.t === 'shot') sound(160 + e.r * 20, 0.14, 0.085, 32, 'sawtooth')
+      if (e.id === me && e.t === 'hit') {
+        sound(850, 0.052, 0.022, 210)
+        $('cross').classList.add('hit')
+        setTimeout(() => $('cross').classList.remove('hit'), 100)
+      }
+      if (e.id === me && e.t === 'hurt') {
+        sound(90, 0.3, 0.13, 25, 'square')
+        $('vignette').animate([{ opacity: 1 }, { opacity: 0 }], 480)
+      }
+      if (e.t === 'kill') sound(380, 0.22, 0.035, 920)
+      if (e.t === 'ring' && e.r > 6) sound(110, 0.32, 0.052, 25)
+    }
+  } else if (view === 'draft' && !mine().choice && modal !== 'waiting') {
+    panel('Relic secured', 'Waiting for your squad to choose…', 'waiting', false)
+  } else if (view !== 'draft' && old?.ps.length !== m.ps.length) summary()
+}
+function draft() {
+  const p = mine(),
+    special = game.wave % 3 === 2
+  modal = 'draft'
+  $('overlay').hidden = false
+  $('overlay').innerHTML =
+    '<div class="draft"><div class="meta">Wave 0' +
+    game.wave +
+    ' cleared</div><h2>Choose a ' +
+    (special ? 'power' : 'relic') +
+    '</h2><div class="row">' +
+    p.choice
+      .map((k, j) => {
+        let [name, desc, ic, cap = 1] = loot(k, h),
+          stack = p.items[k] || 0
+        const pair = fusions.find(([a, b]) => !stack && ((a === k && p.items[b]) || (b === k && p.items[a])))
+        return (
+          '<button class="card" data-loot="' +
+          k +
+          '"><small>' +
+          (k === 'power'
+            ? heroes[h].name + ' exclusive'
+            : special
+              ? 'Legendary'
+              : stack
+                ? 'Stack ' + stack + ' → ' + (stack + 1)
+                : 'New relic') +
+          '</small>' +
+          icon(ic) +
+          '<strong>' +
+          name +
+          '</strong><p>' +
+          desc +
+          (pair ? '<em>✦ ' + pair[2] + '</em>' + pair[3] : '') +
+          '</p><span>[' +
+          (j + 1) +
+          '] &nbsp; TAKE</span></button>'
+        )
+      })
+      .join('') +
+    '</div><p>Full health and cooldowns restored next wave.</p></div>'
+}
+function summary() {
+  let p = mine()
+  panel(
+    view === 'won' ? 'Dawn breaks' : 'Run ended',
+    '<p>' +
+      heroes[h].name +
+      ' · Wave ' +
+      game.wave +
+      ' / 9 · ' +
+      clock(game.time) +
+      '</p><div class="rows"><div><b>Eliminations</b>' +
+      p.kills +
+      '</div><div><b>Damage</b>' +
+      Math.round(p.damage).toLocaleString() +
+      '</div><div><b>Relics</b>' +
+      inventory(p) +
+      '</div></div><div class="row">' +
+      btn('leave', 'Heroes') +
+      (game.ps[0].id === me ? btn('start', 'Run again', 'gold') : 'Waiting for host') +
+      '</div>',
+    'summary',
+    false,
+  )
+}
+const combos = (p) => fusions.filter(([a, b]) => p.items[a] && p.items[b])
+const inventory = (p) =>
+  Object.entries(p.items)
+    .map(([k, n]) => loot(k, h)[0] + ' ×' + n)
+    .join(' · ') || 'None'
+const clock = (t) => [Math.floor(t / 60), Math.floor(t % 60)].map((x) => ('0' + x).slice(-2)).join(':')
+function hud() {
+  let p = mine(),
+    g = game,
+    d = Math.floor((g.wave - 1) / 3),
+    boss = g.ms.find((m) => m.type === 'boss')
+  const bar = (a) => '<div class="bar"><i style="width:' + (100 * a.hp) / a.max + '%"></i></div>'
+  $('wave').innerHTML =
+    '<small>' +
+    districts[d] +
+    '</small>WAVE 0' +
+    g.wave +
+    ' / 09 &nbsp; · &nbsp; ' +
+    clock(g.time) +
+    '<div>' +
+    (g.ms.length + g.left) +
+    ' HOSTILES</div>'
+  $('boss').innerHTML = boss ? bosses[d] + (boss.shield > 0 ? ' · SHIELDED' : '') + bar(boss) : ''
+  $('team').innerHTML = g.ps
+    .filter((a) => a !== p)
+    .map((a) => '<div>' + heroes[a.h].name + (a.hp ? '' : ' · DOWN') + bar(a) + '</div>')
+    .join('')
+  if ($('stats').dataset.hero !== String(h)) {
+    $('stats').dataset.hero = h
+    $('stats').innerHTML =
+      portrait(h) +
+      '<div>' +
+      heroes[h].name +
+      ' &nbsp; <small id="health"></small><div class="bar"><i id="life"></i></div></div>'
+  }
+  $('health').textContent = Math.ceil(p.hp) + ' / ' + p.max
+  $('life').style.width = (100 * p.hp) / p.max + '%'
+  p.cd.forEach((t, i) => {
+    $('cd' + i).textContent = t > 0.08 && i ? (t > 1 ? Math.ceil(t) : t.toFixed(1)) : ''
+  })
+  $('velocity').innerHTML =
+    Math.round(Math.hypot(p.vx, p.vz)) +
+    ' M/S <small>' +
+    Object.keys(p.buff)
+      .filter((k) => p.buff[k] && ['guard', 'hover', 'wind', 'parry', 'inv', 'storm', 'swing'].includes(k))
+      .join(' ') +
+    '</small>'
+  $('tip').textContent =
+    p.hp <= 0
+      ? 'DOWNED · An ally can revive you nearby'
+      : !document.pointerLockElement
+        ? 'Click to capture mouse'
+        : g.ps.some((q) => q.revive)
+          ? 'Reviving ally…'
+          : g.time < 9
+            ? 'WASD  Move    /    Space  Hop    /    Shift  Dash    /    Esc  Menu'
+            : ''
+}
+function sendInput() {
+  if (view === 'play') send('input', { ...input, yaw, pitch })
+}
+const mapping = {
+  KeyW: 'w',
+  KeyA: 'a',
+  KeyS: 's',
+  KeyD: 'd',
+  KeyE: 2,
+  KeyQ: 3,
+  KeyC: 'slide',
+  ShiftLeft: 'dash',
+  ShiftRight: 'dash',
+  Space: 'jump',
+}
+function key(e, on) {
+  if (e.repeat) return
+  if (on && e.code === 'Escape') {
+    if (view === 'play') paused ? resume() : pause()
+    else if (modal === 'lobby') menu()
+    else if (view === 'menu') hide()
+    return
+  }
+  if (view === 'menu' && !modal && on) {
+    if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') select(h + (e.code === 'ArrowRight' ? 1 : -1))
+    if (+e.key >= 1 && +e.key <= 6) select(+e.key - 1)
+  }
+  if (view === 'draft' && on && +e.key > 0 && +e.key < 4)
+    document.querySelectorAll('.card')[+e.key - 1]?.click()
+  if (view !== 'play' || paused) return
+  if (e.code === 'Tab') {
+    e.preventDefault()
+    if (on) {
+      let p = mine()
+      panel(
+        'Loadout',
+        '<p>' +
+          inventory(p) +
+          '</p><div class="rows">' +
+          Object.keys(p.items)
+            .map((k) => '<div><b>' + loot(k, h)[0] + '</b>' + loot(k, h)[1] + '</div>')
+            .join('') +
+          combos(p)
+            .map((pair) => '<div><b>✦ ' + pair[2] + '</b>' + pair[3] + '</div>')
+            .join('') +
+          '</div>',
+        'inventory',
+        false,
+      )
+    } else hide()
+  }
+  if (mapping[e.code]) {
+    e.preventDefault()
+    input[mapping[e.code]] = on
+    sendInput()
+  }
+}
+document.onkeydown = (e) => key(e, true)
+document.onkeyup = (e) => key(e, false)
+document.oncontextmenu = (e) => e.preventDefault()
+document.onmousemove = (e) => {
+  if (view === 'play' && !paused && (document.pointerLockElement || e.buttons)) {
+    yaw += e.movementX * 0.0023 * sens
+    pitch = Math.max(-1.38, Math.min(1.38, pitch - e.movementY * 0.0023 * sens))
+  }
+}
+function mouse(e, on) {
+  if (view === 'play' && !paused && (!on || !e.target.closest('button'))) {
+    input[e.button === 2 ? 1 : 'fire'] = on
+    sendInput()
+  }
+}
+document.onmousedown = (e) => mouse(e, true)
+document.onmouseup = (e) => mouse(e, false)
+document.onpointerlockchange = () => {
+  if (view === 'play' && !document.pointerLockElement && !paused) pause()
+}
+window.onblur = () => {
+  if (view === 'play') pause()
+}
+function frame(t) {
+  requestAnimationFrame(frame)
+  if (view !== 'play' || paused) return
+  if (t - lastSend > 26) {
+    sendInput()
+    lastSend = t
+  }
+  world.draw(t, game, mine(), yaw, pitch)
+}
+requestAnimationFrame(frame)

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Duskline · Hero Roguelike</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main id="menu">
+      <div id="art"></div>
+      <div class="shade"></div>
+      <div id="sparks"></div>
+      <header>
+        <div class="logo">
+          <svg viewBox="0 0 74 70" fill="currentColor">
+            <path
+              d="M34 19 37 0 40 19 50 4 46 21 62 12 51 26 70 23 54 32 74 36 54 39 69 49 50 45 59 58 44 49 46 62 37 54 28 62 30 49 15 58 24 45 5 49 20 39 0 36 20 32 4 23 23 26 12 12 28 21 24 4Z"
+            />
+            <circle cx="37" cy="35" r="16" fill="#17191a" />
+            <path fill="currentColor" d="M15 35Q37 13 59 35Q37 57 15 35" />
+            <circle cx="37" cy="35" r="8" fill="#17191a" />
+            <path d="M37 29 40 35 37 41 34 35Z" /></svg
+          >DUSKLINE
+        </div>
+        <nav>
+          <button id="guide"><span data-icon="book"></span> HOW TO PLAY</button
+          ><button id="sound" aria-label="Toggle sound"></button
+          ><button id="settings" aria-label="Settings" data-icon="gear"></button>
+        </nav>
+      </header>
+      <section id="info"></section>
+      <footer>
+        <div id="select">
+          <div class="eyebrow">SELECT HERO <i></i><small id="count"></small></div>
+          <div id="roster"></div>
+        </div>
+        <div class="actions">
+          <button id="coop" data-act="online"><span data-icon="party"></span> CO-OP</button
+          ><button class="gold" id="play" data-act="solo">START RUN <span data-icon="arrow"></span></button>
+        </div>
+      </footer>
+    </main>
+    <div id="hud" hidden>
+      <div id="vignette"></div>
+      <div id="labels"></div>
+      <div id="cross"></div>
+      <div id="wave"></div>
+      <div id="boss"></div>
+      <div id="team"></div>
+      <div id="stats"></div>
+      <div id="powers"></div>
+      <div id="bag"></div>
+      <div id="velocity"></div>
+      <div id="tip"></div>
+      <div id="banner"></div>
+    </div>
+    <div id="overlay" hidden></div>
+    <div id="toast" hidden></div>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
