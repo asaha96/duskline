@@ -1,3 +1,4 @@
+import { lineup } from './lineup.js'
 import { DRAFT_MS, heroes, keys, loot, items, fusions, districts, bosses } from './data.js'
 import { icon } from './icons.js'
 import { World } from './world.js'
@@ -12,7 +13,27 @@ document.getElementById('gallery').onclick = () => {
   gallery = openShowcase(h, closeGallery)
 }
 const offline = window.dusklineOffline
-const art = (i) => (offline ? offline.portraits[i] : '/art/' + i + '.png')
+const p2p = window.DusklinePeer
+const validCode = (c) => typeof c === 'string' && (p2p ? /^[A-HJ-NP-Z2-9]{10}$/ : /^\d{4}$/).test(c)
+function enterRoom(join) {
+  if (join !== null && !validCode(join)) return toast('Enter a valid room code.')
+  if (!p2p) return send(join ? 'join' : 'host', { h, code: join })
+  panel(join ? 'Joining room' : 'Opening room', 'Connecting to the squad…', 'connecting')
+  sock?.close()
+  try {
+    connect(p2p.squad(join, h))
+  } catch {
+    connect()
+    online()
+    toast('Online play needs a browser with WebRTC support.')
+  }
+}
+let models
+try {
+  models = lineup(document.getElementById('art'))
+} catch (e) {
+  console.error(e)
+}
 const $ = (id) => document.getElementById(id),
   btn = (a, label, g = 'outline') => '<button class="' + g + '" data-act="' + a + '">' + label + '</button>'
 let h = 0,
@@ -64,22 +85,10 @@ function unlock() {
   if (audio.state === 'suspended') audio.resume()
 }
 function portrait(i) {
-  let [x, y] = [
-    [66, 29],
-    [65, 26],
-    [63, 26],
-    [66, 25],
-    [66, 28],
-    [64, 28],
-  ][i]
   return (
-    '<span class="portrait"><img src="' +
-    art(i) +
-    '" style="left:' +
-    (50 - 3.05 * x) +
-    '%;top:' +
-    (42 - 1.95 * y) +
-    '%"></span>'
+    '<span class="portrait">' +
+    (models ? '<img alt="" src="' + models.portraits[i] + '">' : heroes[i].name) +
+    '</span>'
   )
 }
 function skill(i, k, ingame = false) {
@@ -101,7 +110,7 @@ function skill(i, k, ingame = false) {
 function select(i) {
   h = (i + 6) % 6
   const a = heroes[h]
-  $('art').style.backgroundImage = 'url(' + art(h) + ')'
+  models?.choose(h)
   $('info').innerHTML =
     '<div class="role">' +
     icon(a.kit[0][2]) +
@@ -148,7 +157,8 @@ function openModelLink() {
   const index = Number(match?.[1]) - 1
   if (index >= 0 && index < 12) {
     if (gallery) gallery.show(index)
-    else gallery = openShowcase(index, closeGallery)
+    else
+      gallery = openShowcase(index, closeGallery, new URL(location.href).searchParams.get('action') === '1')
   } else if (gallery) closeGallery()
 }
 openModelLink()
@@ -222,20 +232,26 @@ document.oninput = (e) => {
 function online() {
   panel(
     'Play co-op',
-    '<p>Host a squad for up to four players. Everyone joins the same server through your invite link.</p>' +
+    (p2p
+      ? '<p>Invite up to three friends. Keep this tab open during the run. Players connect directly and may see each other’s IP addresses.</p>'
+      : '<p>Share a room with up to three other players on this server.</p>') +
       btn('host', 'Create room', 'gold') +
-      '<div class="row"><input id="code" maxlength="4" inputmode="numeric" placeholder="Room code" aria-label="Room code">' +
+      '<div class="row"><input id="code" maxlength="10" autocapitalize="characters" placeholder="Room code" aria-label="Room code">' +
       btn('join', 'Join room') +
       '</div>',
     'online',
   )
   if (code) $('code').value = code
+  $('code').onkeydown = (e) => {
+    if (e.key === 'Enter') enterRoom($('code').value.trim().toUpperCase())
+  }
 }
 function lobby() {
   let host = room.players[0].id === me,
-    invite = (room.lan || location.origin) + '/?join=' + room.code
+    invite = new URL(location.pathname, room.lan || location.origin)
+  invite.searchParams.set('join', room.code)
   panel(
-    'Room ' + room.code,
+    'Squad · ' + room.players.length + ' / 4',
     '<div class="rows">' +
       room.players
         .map(
@@ -250,12 +266,26 @@ function lobby() {
             '</div>',
         )
         .join('') +
-      '</div><p>' +
-      room.players.length +
-      ' / 4 players' +
-      (host ? '' : ' · Waiting for host') +
-      '</p><input id="invite" readonly value="' +
-      invite +
+      '</div><p>Choose your hero</p><div class="squadPick">' +
+      heroes
+        .map(
+          (hero, i) =>
+            '<button data-pick="' +
+            i +
+            '" aria-pressed="' +
+            (h === i) +
+            '">' +
+            portrait(i) +
+            hero.name +
+            '</button>',
+        )
+        .join('') +
+      '</div><p>Room <b>' +
+      room.code +
+      '</b>' +
+      (host ? (p2p ? ' · Keep this tab open' : '') : ' · Waiting for host') +
+      '</p><input id="invite" aria-label="Room link" readonly value="' +
+      invite.href +
       '"><div class="row">' +
       btn('copy', 'Copy link') +
       (host ? btn('start', 'Start run', 'gold') : '') +
@@ -300,7 +330,10 @@ function resume() {
   lock()
 }
 function menu() {
-  send('leave')
+  if (p2p && (room || modal === 'connecting')) {
+    sock.close()
+    connect()
+  } else send('leave')
   hide()
   view = 'menu'
   paused = false
@@ -335,14 +368,14 @@ document.addEventListener('click', async (e) => {
     select(+el.dataset.hero)
     return
   }
+  if (el.dataset.pick != null && room) send('select', { h: +el.dataset.pick })
   const a = el.dataset.act
   if (a === 'close') {
-    if (room) menu()
+    if (room || modal === 'connecting') menu()
     else hide()
   }
   if (a === 'online') {
-    if (code) send('join', { h, code })
-    else online()
+    online()
   }
   if (a === 'sound') {
     toggleSound()
@@ -367,17 +400,26 @@ document.addEventListener('click', async (e) => {
     if (sock.readyState === 1 && ready()) send(a, { h })
     else if (sock.readyState !== 1) toast('Reconnecting…')
   }
-  if (a === 'host' || a === 'join') send(a, { h, code: $('code').value.trim() })
+  if (a === 'host' || a === 'join') enterRoom(a === 'join' ? $('code').value.trim().toUpperCase() : null)
   if (el.dataset.loot) {
     send('pick', { key: el.dataset.loot })
     lock()
   }
 })
-function connect() {
-  sock = offline
-    ? offline.connect()
-    : new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host)
-  sock.onclose = () => {
+function connect(channel) {
+  const current = (sock =
+    channel ||
+    (offline
+      ? offline.connect()
+      : new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host)))
+  sock.onclose = (reason) => {
+    if (sock !== current) return
+    if (p2p) {
+      menu()
+      online()
+      toast(reason)
+      return
+    }
     if (view !== 'menu' || room) {
       menu()
       toast('Disconnected. Reconnecting…')
@@ -385,8 +427,12 @@ function connect() {
     setTimeout(connect, 1500)
   }
   sock.onmessage = (e) => {
-    let m = JSON.parse(e.data)
-    if (m.t === 'id') me = m.id
+    if (sock !== current) return
+    let m = e.parsed || JSON.parse(e.data)
+    if (m.t === 'id') {
+      me = m.id
+      if (!p2p && code) enterRoom(code)
+    }
     if (m.t === 'error') {
       if (code) {
         code = null
@@ -399,6 +445,8 @@ function connect() {
       $('coop').innerHTML = icon('party') + ' CO-OP'
       $('play').innerHTML = 'START RUN ' + icon('arrow')
       room = m
+      const chosen = m.players.find((p) => p.id === me).h
+      if (chosen !== h) select(chosen)
       lobby()
     }
     if (m.t === 'begin') {
@@ -412,15 +460,13 @@ function connect() {
     if (m.t === 'state' && view !== 'menu') receive(m)
   }
 }
-if (offline) {
-  $('coop').hidden = true
-  code = null
-}
+if (offline && !p2p) $('coop').hidden = true
+if (!validCode(code) || (offline && !p2p)) code = null
 connect()
-if (code && /^\d{4}$/.test(code)) {
-  $('coop').textContent = 'JOIN ' + code
-  $('play').textContent = 'PLAY SOLO'
-  history.replaceState(null, '', '/')
+if (code) {
+  closeGallery()
+  history.replaceState(null, '', location.pathname)
+  if (p2p) enterRoom(code)
 }
 let pickEnd = 0
 function receive(m) {
@@ -654,7 +700,7 @@ function key(e, on) {
   }
   if (on && e.code === 'Escape') {
     if (view === 'play') paused ? resume() : pause()
-    else if (modal === 'lobby') menu()
+    else if (modal === 'lobby' || modal === 'connecting') menu()
     else if (view === 'menu') hide()
     return
   }

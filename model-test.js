@@ -28,6 +28,24 @@ const { createHero, createEnemy } = await import(
 )
 for (let i = 0; i < 12; i++) {
   const m = i < 6 ? createHero(i) : createEnemy(['imp', 'eye', 'brute'][i - 6] || 'boss', i - 9)
+  if (i < 6) {
+    const body = m.g.getObjectByProperty('isSkinnedMesh', true)
+    assert(body, 'Hero must be skinned')
+    const { skinIndex, skinWeight } = body.geometry.attributes
+    for (let vertex = 0; vertex < skinWeight.count; vertex++) {
+      let total = 0
+      for (let k = 0; k < 4; k++) {
+        total += skinWeight.getComponent(vertex, k)
+        assert(skinIndex.getComponent(vertex, k) < body.skeleton.bones.length)
+      }
+      assert(Math.abs(total - 1) < 1e-5)
+    }
+    const twin = createHero(i)
+    const other = twin.g.getObjectByProperty('isSkinnedMesh', true)
+    assert.equal(body.geometry, other.geometry)
+    assert.notEqual(body.skeleton.bones[0], other.skeleton.bones[0])
+    twin.dispose()
+  }
   let triangles = 0
   m.g.traverse((o) => {
     if (!o.isMesh) return

@@ -1,3 +1,5 @@
+import { wake } from './wake.js'
+import { firmament, gardens } from './horizon.js'
 import * as T from './three.module.js'
 import { createHero } from './heroes.js'
 import { createEnemy } from './enemies.js'
@@ -17,6 +19,14 @@ const geom = {
   ring: new T.RingGeometry(0.96, 1, 64),
   circle: new T.CircleGeometry(1, 24),
 }
+const shade = new T.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  vertexShader:
+    'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:
+    'varying vec2 v;void main(){float r=distance(v,vec2(.5));gl_FragColor=vec4(.018,.012,.036,.72*(1.-smoothstep(.04,.5,r)));}',
+})
 const materials = new Map(),
   ink = 0x152230,
   black = 0x101320,
@@ -64,6 +74,8 @@ function batch(g) {
       o.updateMatrix()
       m.setMatrixAt(i, o.matrix)
     })
+    m.receiveShadow = true
+    if (a.geometry === geom.box && a.scale.y > 1 && a.position.y < 6) m.castShadow = true
     g.add(m)
   }
 }
@@ -71,39 +83,83 @@ function build(scene, d) {
   let seed = 82 + d,
     rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const sky = [0xffb568, 0xe38080, 0x8684bb][d],
-    haze = [0xe9a575, 0xc58495, 0x716896][d]
+    haze = [0xf2b285, 0xc58495, 0x716896][d]
   scene.background = new T.Color(sky)
-  scene.fog = new T.FogExp2(haze, 0.012)
+  scene.fog = new T.FogExp2(haze, 0.0084)
   scene.add(new T.HemisphereLight([0xffede1, 0xffdfed, 0xb1c3ff][d], 0xb799a6, 1.75))
   const key = new T.DirectionalLight(0xffdb94, 2.65)
-  key.position.set(-28, 38, -12)
+  key.position.set(28, 42, -22)
+  key.castShadow = true
+  key.shadow.mapSize.set(1536, 1536)
+  Object.assign(key.shadow.camera, { near: 1, far: 130, left: -44, right: 44, top: 44, bottom: -44 })
+  key.shadow.camera.updateProjectionMatrix()
+  key.shadow.normalBias = 0.038
+  key.shadow.bias = -0.00036
+  key.shadow.radius = 2.5
   scene.add(key)
   const fill = new T.DirectionalLight(0xaacbff, 0.87)
   fill.position.set(6, 3, 7)
   scene.add(fill)
-  const skyMat = new T.ShaderMaterial({
-    depthWrite: false,
-    side: T.BackSide,
-    uniforms: {
-      h: { value: new T.Color(haze) },
-      top: { value: new T.Color([0x486383, 0x553e6b, 0x101941][d]) },
-      light: { value: new T.Color([0xffcf85, 0xfeaa86, 0xa299e8][d]) },
-    },
-    vertexShader:
-      'varying vec3 v; void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 v; uniform vec3 h,top,light;
-  void main(){vec3 n=normalize(v);float s=distance(n,normalize(vec3(.46,.29,-1.)));
-  vec3 c=mix(h,light,smoothstep(-.15,.18,n.y));c=mix(c,top,smoothstep(.1,.75,n.y));
-  c+=.22*light*exp(-s*4.); c=mix(c,vec3(1.,.91,.62),1.-smoothstep(.123,.125,s));
-  gl_FragColor=vec4(c,1.);
-  #include <colorspace_fragment>
-  }`,
-  })
-  let dome = new T.Mesh(new T.SphereGeometry(400, 32, 20), skyMat)
-  scene.add(dome)
+  const dome = firmament(scene, d)
+  const leaves = gardens(scene, d, rand)
   const city = new T.Group()
   scene.add(city)
   const box = (...args) => part(city, 'box', ...args)
+  // Suspended city wards with lamp galleries, vanes and luminous lift shafts.
+  const lamp = [0xffb141, 0xff7786, 0x7be6ff][d]
+  for (let i = 0; i < 9; i++) {
+    const a = (i * TAU) / 9 + 0.074,
+      x = 92 * sin(a),
+      z = -92 * cos(a),
+      y = 19 + rand() * 12
+    const column = (type, col, x, y, z, w, height, lit = false) =>
+      part(city, type, col, x, y, z, w, height, w, 0, 0, 0, lit)
+    part(city, 'cone', ink, x, y - 4, z, 24, 12, 24, PI)
+    for (let k = 0; k < 3; k++)
+      column('rod', k === 1 ? lamp : black, x, y + k * 0.48, z, 25 - k, 0.52, k === 1)
+    for (let j = 0; j < 8; j++) {
+      const b = j * 2.4,
+        r = j === 0 ? 0 : 7 + rand() * 2,
+        u = x + r * sin(b),
+        v = z + r * cos(b)
+      const ht = j === 0 ? 22 : rand() * 11 + 3,
+        w = j === 0 ? 8 : 4
+      column('rod', ink, u, y + ht / 2 + 1, v, w, ht)
+      for (const p of [0.24, 0.86, 0.95]) column('rod', lamp, u, y + ht * p + 1, v, w * 1.045, 0.21, true)
+      column('cone', black, u, y + ht + w * 0.64 + 1, v, w * 1.18, w * 1.28)
+      column('rod', gold, u, y + ht + w * 1.3 + 1, v, 0.14, 4)
+      for (let k = 0; k < 6; k++) {
+        const f = (k * TAU) / 6
+        box(
+          k % 2 ? lamp : gold,
+          u + w * 0.476 * sin(f),
+          y + ht * 0.59,
+          v + w * 0.476 * cos(f),
+          0.24,
+          ht * 0.47,
+          0.22,
+          0,
+          f,
+          0,
+          true,
+        )
+      }
+    }
+    for (let j = 0; j < 11; j++) {
+      const angle = j * 2.399,
+        radius = rand() * 7
+      column(
+        'rod',
+        j % 3 ? 0x7adada : ivory,
+        x + radius * sin(angle),
+        y - 17,
+        z + radius * cos(angle),
+        0.11 + rand() * 0.26,
+        26 + rand() * 12,
+        true,
+      )
+    }
+  }
   for (let j = 0; j < 112; j++) {
     let a = j * 2.4,
       rad = 57 + rand() * 82,
@@ -112,8 +168,16 @@ function build(scene, d) {
       w = 6 + rand() * 11
     let h = (rand() ** 2 * 47 + 2) * (rad / 110),
       c = pick([0x334153, 0x3c3746, 0x333141, 0x24334b, 0x433b49], rand)
+    if (j % 5 === 0) h *= 0.47
     if (abs((a % TAU) - 2.71) < 0.22) h *= 0.29
     box(c, x, h / 2 - 25, z, w, h + 50, w)
+    if (j % 3 !== 1) {
+      for (const side of [-1, 1]) {
+        box(lamp, x + side * w * 0.495, h - 13, z, w * 0.027, 26, w + 0.03, 0, 0, 0, true)
+        box(ink, x + side * w * 0.49, h - 13, z, w * 0.038, 26, w - 0.3)
+      }
+      box(lamp, x, h - 0.44, z, w + 0.18, 0.18, w + 0.18, 0, 0, 0, true)
+    }
     box(ink, x, h, z, w + 0.5, 0.5, w + 0.5)
     if (j % 3 === 0) {
       box(c, x, h + 2, z, w * 0.7, 5, w * 0.7)
@@ -159,7 +223,31 @@ function build(scene, d) {
     }
     for (let y of [0.4, 1]) line(city, v(-37, y), v(37, y), 0.18, ink, false)
   }
-  const tile = [0x525667, 0x514857, 0x434562][d]
+  const tile = [0x374961, 0x514857, 0x30375e][d]
+  for (const c of [tile, tile + 0x040403, tile - 0x030303]) {
+    const floor = material(c, true)
+    floor.roughness = 0.42
+    floor.metalness = 0.26
+    floor.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        'varying vec3 tilePos;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntilePos=position;')
+      shader.fragmentShader =
+        'varying vec3 tilePos;\n' +
+        shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+       vec2 st=abs(tilePos.xz);
+       float seam=max(st.x,st.y);
+       float edge=smoothstep(.481,.49,seam);
+       float streak=.5+.5*sin(st.y*525.+sin(st.x*12.));
+       diffuseColor.rgb*=1.-.28*edge+.042*streak;
+       if(length(st-.45)<.009) diffuseColor.rgb*=.37;
+       if(seam>.474&&seam<.478) diffuseColor.rgb+=.033;
+     `,
+        )
+    }
+  }
   box(ink, 0, -1.2, 0, 78, 2, 78)
   for (let x = -36; x <= 36; x += 4)
     for (let z = -36; z <= 36; z += 4) {
@@ -183,6 +271,7 @@ function build(scene, d) {
   }
   for (let [x, z, w, l, h] of blocks) {
     box(0x27384a, x, h / 2, z, w, h, l)
+    box(lamp, x, h - 0.19, z, w + 0.25, 0.062, l + 0.25, 0, 0, 0, true)
     for (let y of [0.2, h - 0.46, h - 0.1]) {
       box(y === h - 0.46 ? gold : ink, x, y, z, w + 0.21, 0.24, l + 0.21)
     }
@@ -202,13 +291,30 @@ function build(scene, d) {
       }
     }
   }
+  // Tall details stay outside the playable footprint.
+  for (let j = 0; j < 4; j++) {
+    const a = (j * PI) / 2
+    for (const k of [-1, 1]) {
+      const x = k * 36 * cos(a) - 36 * sin(a),
+        z = k * 36 * sin(a) + 36 * cos(a)
+      box(gold, x, 0.045, z, 1.8, 0.09, 1.8)
+    }
+    for (let k = -3; k <= 3; k++) {
+      const x = k * 11.2 * cos(a) - 37.22 * sin(a),
+        z = k * 11.2 * sin(a) + 37.22 * cos(a)
+      box(ink, x, 0.128, z, 9.6, 0.27, 1.86, 0, -a)
+      box(lamp, x, 0.198, z, 9.63, 0.046, 1.88, 0, -a, 0, true)
+    }
+  }
   batch(city)
-  return { city, dome, blocks, pads }
+  return { city, dome, blocks, pads, leaves, key }
 }
 const pick = (a, rand) => a[Math.floor(rand() * a.length)]
 export class World {
   constructor() {
     this.renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = T.PCFShadowMap
     this.canvas = this.renderer.domElement
     document.body.prepend(this.canvas)
     this.camera = new T.PerspectiveCamera(68, 1, 0.07, 700)
@@ -227,6 +333,9 @@ export class World {
       this.stage = d
       if (this.env) {
         this.env.city.children.forEach((m) => m.dispose())
+        this.env.key.shadow.dispose()
+        this.env.leaves.geometry.dispose()
+        this.env.leaves.material.dispose()
         this.env.dome.geometry.dispose()
         this.env.dome.material.dispose()
       }
@@ -255,6 +364,10 @@ export class World {
         g.add(u.g)
         if (u.body) {
           u.shadow = part(g, 'circle', 0x222030, 0, 0.04, 0, 1, 0.63, 1, -PI / 2, 0, 0, true)
+          u.shadow.material = shade
+          u.g.traverse((o) => {
+            if (o.isMesh && !o.material.isMeshBasicMaterial) o.castShadow = true
+          })
           if (id !== 'p' + p.id) {
             u.el = document.createElement('span')
             this.labels.append(u.el)
@@ -269,26 +382,23 @@ export class World {
       const u = add(id, () => {
         let o = ally ? createHero(a.h) : createEnemy(a.type, this.stage)
         o.g.position.copy(xyz(a))
-        return { ...o, body: true, track: new Track() }
+        const trail = ally ? wake(g, heroes[a.h].color) : null
+        return {
+          ...o,
+          body: true,
+          track: new Track(),
+          trail,
+          dispose() {
+            trail?.dispose()
+            o.dispose?.()
+          },
+        }
       })
       u.data = a
       u.ally = ally
       u.target = xyz(a)
       if (a !== p) u.track.push(game.time, a)
       if (a === p && u.g.position.distanceToSquared(u.target) > 36) u.g.position.copy(u.target)
-      if (ally && a.hp > 0 && (a.buff.dash || a.buff.train || a.buff.wind || a.sliding || a.rope)) {
-        for (let j of [-1, 1]) {
-          let v = xyz(a).add(vec(j * 0.3, a.sliding ? 0.36 : 1.2, 0))
-          let o = line(
-            g,
-            v,
-            v.clone().add(vec(-a.vx * 0.09, -a.vy * 0.09, -a.vz * 0.09)),
-            0.045,
-            heroes[a.h].color,
-          )
-          this.fx.push({ m: o, t: 0, life: 0.19, fn: (t) => (o.scale.x = o.scale.z = 0.05 * (1 - t)) })
-        }
-      }
       if (u.el) {
         u.el.className = ally ? 'ally' : 'enemy'
         u.el.innerHTML =
@@ -433,7 +543,10 @@ export class World {
       }
     }
     let focus = main.g.position.clone().add(vec(cos(yaw) * 0.8, 1.85, sin(yaw) * 0.8))
-    cam.fov += (68 + min(10, max(0, Math.hypot(p.vx, p.vz) - 12) * 0.42) - cam.fov) * min(1, dt * 7)
+    const velocity = Math.hypot(p.vx, p.vz)
+    const bank = (p.vx * cos(yaw) + p.vz * sin(yaw)) / Math.max(14, velocity)
+    this.bank = (this.bank || 0) + (bank - (this.bank || 0)) * (1 - Math.exp(-dt * 5))
+    cam.fov += (65 + min(14, max(0, velocity - 8) * 0.62) - cam.fov) * (1 - Math.exp(-dt * 7))
     cam.updateProjectionMatrix()
     cam.position.copy(focus).addScaledVector(dir, -4)
     // Keep the camera in front of the nearest rooftop behind the player.
@@ -445,7 +558,10 @@ export class World {
       }
     }
     cam.lookAt(focus.clone().add(dir))
+    cam.rotateZ(-this.bank * 0.043)
     cam.updateMatrixWorld()
+    this.env.dome.material.uniforms.time.value = sec
+    this.env.leaves.material.uniforms.time.value = sec
     this.env.dome.position.copy(cam.position)
     for (let u of this.units.values()) {
       if (!u.body) continue
@@ -459,6 +575,7 @@ export class World {
         m.rotation.y = -a.yaw
         m.visible = u !== main || cam.position.distanceTo(focus) > 1.3
         u.animate(a, sec, dt)
+        u.trail.draw(v, a, cam, dt)
         if (u.rope) {
           const start = u.hand.getWorldPosition(new T.Vector3())
           const delta = u.anchor.position.clone().sub(start)

@@ -1,16 +1,24 @@
-# Duskline v2
+# Duskline v3
 
-**[Play solo in your browser](https://asaha96.github.io/duskline/)** · [Download solo for offline play](https://github.com/asaha96/duskline/releases/latest/download/Duskline-Solo.html) · [Download the co-op host](https://github.com/asaha96/duskline/releases/latest/download/Duskline.cjs)
+**[Play solo or co-op in your browser](https://asaha96.github.io/duskline/?v=3)** · [Download solo for offline play](https://github.com/asaha96/duskline/releases/latest/download/Duskline-Solo.html) · [Optional LAN server](https://github.com/asaha96/duskline/releases/latest/download/Duskline.cjs)
 
 A third-person rooftop roguelike for one to four players. Pick one of six heroes, chain jumps and dashes through nine waves, and build around stackable relics. Beat the Last Conductor at Midnight Exchange to finish the run.
 
 ![Duskline's six-hero selection screen with Rook selected](docs/select.png)
 
+## Play online with friends
+
+1. Open the [browser game](https://asaha96.github.io/duskline/?v=3) on desktop and choose **Co-op → Create room**.
+2. Choose **Copy link**. Send the link to up to three friends. Opening it joins the lobby directly. You can also type the ten-character code in **Co-op**.
+3. Everyone can select a hero in the lobby. The creator chooses **Start run** after everyone arrives. Each reward screen lasts at most eight seconds. The first card is selected automatically if time expires.
+
+The creator's tab runs the shared simulation. Keep it open and active. Closing, refreshing or leaving ends the room. The game uses PeerJS Cloud for signaling and WebRTC for peer connections. Invite trusted friends only. Peers can see each other's IP addresses. There is no account, matchmaking or rejoin after launch. Some network and firewall configurations can prevent a connection. Try a different network or the optional LAN server below.
+
 ## Explore the cast
 
 Choose **3D Models** on the hero screen. Drag to rotate, scroll to zoom, and choose **Play action** to preview the animation. Use the left and right arrows to cycle through the cast. The gallery uses the same models as combat.
 
-[See Rook](https://asaha96.github.io/duskline/#model-1) · [See Kite](https://asaha96.github.io/duskline/#model-5) · [See the Cinder Imp](https://asaha96.github.io/duskline/#model-7) · [See the Last Conductor](https://asaha96.github.io/duskline/#model-12)
+[Watch Vex run](https://asaha96.github.io/duskline/?v=3&action=1#model-4) · [See Rook](https://asaha96.github.io/duskline/#model-1) · [See Kite](https://asaha96.github.io/duskline/#model-5) · [See the Cinder Imp](https://asaha96.github.io/duskline/#model-7) · [See the Last Conductor](https://asaha96.github.io/duskline/#model-12)
 
 ![Kite in the 3D model gallery](docs/kite.png)
 
@@ -18,7 +26,7 @@ Choose **3D Models** on the hero screen. Drag to rotate, scroll to zoom, and cho
 
 Open the browser link above on a desktop with WebGL 2, a keyboard, and a mouse. For offline play, save **Duskline-Solo.html** and open it in Chrome. The file contains all six heroes, the simulation, fonts, art and sound. No installation or server is needed.
 
-## Host co-op
+## Optional LAN co-op
 
 One person downloads **Duskline.cjs** and installs [Node.js](https://nodejs.org/) 22.16 or newer. In the folder with the downloaded file, run the following command.
 
@@ -27,10 +35,10 @@ node Duskline.cjs
 ```
 
 1. Open [localhost on port 4173](http://localhost:4173), choose a hero and click **Co-op → Create room**.
-2. Copy the invite link. Friends on the same network open it in a browser, select a hero and click **Join**. Only the host needs Node. A four-digit room code also works if everyone is already on the same game server.
+2. Copy the invite link. Friends on the same network open it in a browser, and select a hero in the lobby. Only the host needs Node. A four-digit room code also works if everyone is already on the same game server.
 3. The host clicks **Start run** once the squad is ready. Everyone gets **eight seconds** to pick a reward between waves. The timer names the first card as the automatic pick. The next wave starts immediately if everyone chooses early. Leave the terminal open during play and press Control-C there to stop hosting.
 
-Use a trusted network that allows device-to-device traffic. If an invite points to the wrong adapter, use the host's reachable LAN address with the same port and room code. The browser-only solo edition runs entirely on your computer. Use the host download for multiplayer.
+Use a trusted network that allows device-to-device traffic. If an invite points to the wrong adapter, use the host's reachable LAN address with the same port and room code. This version uses WebSockets. It runs independently of the online rooms.
 
 ![Four-player combat on Cinder Heights](docs/rooftop.png)
 
@@ -43,7 +51,7 @@ npm ci
 npm start
 ```
 
-On macOS you can also open **Play Duskline.command** from the checkout with Node installed. The first installation needs internet access. The game needs no external service after that.
+On macOS you can also open **Play Duskline.command** from the checkout with Node installed. The first installation needs internet access. The Node build needs no external service after that. To run the browser-to-browser edition locally, run `npm run build` and serve `dist/site` over localhost or HTTPS. The invite link uses the public page origin and path.
 
 ## Docker
 
@@ -56,7 +64,7 @@ docker run --rm -p 4173:4173 duskline
 
 For a LAN party with Docker, open the game using the host computer's LAN address instead of localhost before creating the room. You can also set `-e PUBLIC_URL=http://YOUR_LAN_IP:4173` before the image name to specify the invite origin.
 
-## Hosting model
+## Node hosting model
 
 One Node process serves the browser client and handles WebSocket rooms, combat and drafting on the same port. No database or build service is needed. Each room lives in memory. Restarting the host ends all runs. A disconnected player leaves the run. The game has no public matchmaking, account saves or mid-run reconnection.
 
@@ -97,12 +105,12 @@ You draft five regular relics and three powers during a successful run. A regula
 
 ## Development
 
-- `npm run build` creates both downloadable files under `dist/`. The Node build bundles the WebSocket server, client and assets into one file. The HTML build uses the same session and simulation code through an in-memory connection.
+- `npm run build` creates both downloadable files under `dist/`. The Node build bundles the WebSocket server, client and assets into one file. The HTML build uses the same session and simulation code through an in-memory connection. The separate `dist/site/index.html` is the single-file GitHub Pages version with online co-op. Its models, materials, motion curves, environment and portraits are generated in JavaScript with Three.js. Fonts and libraries are embedded. Opening the menu or playing solo needs no game asset requests. The previous illustrated menu artwork remains in the source archive only.
 
 - `npm test` checks the simulation, six kits, drafting, movement, revives, phase gates and both run endings.
 - `npm run balance` runs the seeded comparisons in [the tuning report](BALANCE.md).
 - With the game server running, `npm run network` starts a separate automated party and tests the four-player limit and progression. It takes roughly two minutes.
 
-[Research and developer sources](RESEARCH.md) · [Illustration credits and prompts](ART.md)
+[Research and developer sources](RESEARCH.md) · [Legacy illustration credits and prompts](ART.md)
 
 The client uses Three.js. The server runs a fixed-step simulation and sends snapshots over WebSockets. Teammate positions and aim use a short interpolation buffer. Local aiming responds directly to mouse movement. The three districts share a rooftop layout and have distinct bosses. The stakes, timings and builds are an initial tuning pass. The combat benchmark uses scripted players.

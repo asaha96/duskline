@@ -17,6 +17,11 @@ export function connect() {
     },
   }
   host.connect(peer)
-  setInterval(host.tick, 1000 / 60)
+  const id = setInterval(host.tick, 1000 / 60)
+  client.close = () => {
+    clearInterval(id)
+    host.leave(peer)
+    client.readyState = 3
+  }
   return client
 }

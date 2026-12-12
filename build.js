@@ -8,6 +8,13 @@ const text = (path) => readFileSync(path, 'utf8')
 const notices = [
   'node_modules/three/LICENSE',
   'node_modules/ws/LICENSE',
+  ...['peerjs', 'peerjs-js-binarypack', 'eventemitter3', 'webrtc-adapter', 'sdp', '@msgpack/msgpack'].map(
+    (name) =>
+      'node_modules/' +
+      name +
+      '/' +
+      readdirSync('node_modules/' + name).find((f) => /^LICENSE(\.md)?$/i.test(f)),
+  ),
   ...readdirSync('licenses')
     .sort()
     .map((f) => 'licenses/' + f),
@@ -16,7 +23,7 @@ const notices = [
   .join('\n\n')
 const options = { bundle: true, logLevel: 'warning', legalComments: 'inline' }
 const paths = readdirSync('public', { recursive: true, withFileTypes: true })
-  .filter((entry) => entry.isFile())
+  .filter((entry) => entry.isFile() && !entry.name.endsWith('.png'))
   .map((entry) => join(entry.parentPath, entry.name).replaceAll('\\', '/').slice('public'.length))
   .concat('/three.module.js', '/three.core.js')
   .sort()
@@ -50,7 +57,6 @@ await build({
 })
 
 if (!process.argv.includes('--server-only')) {
-  const portraits = paths.filter((p) => p.startsWith('/art/')).map((p) => 'data:image/png;base64,' + files[p])
   const css = text('public/style.css').replace(/url\(([^)]+)\)/g, (_, name) => {
     const bytes = files['/' + name]
     if (!bytes) throw new Error('Missing CSS asset ' + name)
@@ -84,9 +90,7 @@ if (!process.argv.includes('--server-only')) {
   })
   const js =
     local.outputFiles[0].text +
-    '\nwindow.dusklineOffline={connect:DusklineLocal.connect,portraits:' +
-    JSON.stringify(portraits) +
-    '};\n' +
+    '\nwindow.dusklineOffline={connect:DusklineLocal.connect};\n' +
     result.outputFiles[0].text
   const html = text('public/index.html')
     .replace('<link rel="stylesheet" href="/style.css" />', () => '<style>' + css + '</style>')
@@ -99,4 +103,19 @@ if (!process.argv.includes('--server-only')) {
       () => '<!-- Third-party notices\n' + notices.replaceAll('-->', '-- >') + '\n-->\n</body>',
     )
   writeFileSync('dist/Duskline-Solo.html', html)
+  const peer = await build({
+    ...options,
+    entryPoints: ['peer.js'],
+    write: false,
+    platform: 'browser',
+    globalName: 'DusklinePeer',
+    minify: true,
+  })
+  mkdirSync('dist/site', { recursive: true })
+  const site = html.replace(
+    '<script>',
+    () => '<script>' + peer.outputFiles[0].text.replace(/<\/script/gi, '<\\/script') + '\n',
+  )
+  writeFileSync('dist/site/index.html', site)
+  writeFileSync('dist/site/.nojekyll', '')
 }

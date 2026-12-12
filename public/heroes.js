@@ -1,425 +1,25 @@
 import * as T from './three.module.js'
 import { node, oval, gem, hoop, form, sweep, plate, bake } from './sculpt.js'
-const coal = 0x141629,
-  leather = 0x6a352a,
-  edge = 0x363d56,
-  brass = 0xe59c3d,
+const coal = 0x161823,
+  leather = 0x492b28,
+  edge = 0x303143,
+  brass = 0xbb8447,
   silk = 0xffe3be,
   black = 0x080918,
-  copper = 0xc35a2c,
   scarlet = 0xdf2421,
   aqua = 0x6efff5,
   rose = 0xff2961,
   lilac = 0xbd74ff,
   cloth = [0x20283a, 0x007a80, 0xc2471e, 0x47226f, 0xe69d13, 0x24233b],
-  accent = [scarlet, aqua, 0xffac19, lilac, 0x1ce4dd, rose],
-  skin = [black, 0x904733, coal, 0xe9b4a5, coal, 0xae674e]
+  accent = [scarlet, aqua, 0xffac19, lilac, 0x1ce4dd, rose]
 const sides = [-1, 1],
   P = Math.PI,
   H = P / 2,
   { sin, cos } = Math
-function goggles(g, s, y, z, m, r, c) {
-  oval(g, leather, s * m, y, z, r * 1.22, r * 1.2, 0.043)
-  hoop(g, brass, s * m, y, z - 0.042, r, 0.014)
-  oval(g, c, s * m, y, z - 0.044, r * 0.87, r * 0.87, 0.022, 0, 0, 0, true)
-  oval(g, 0xffffff, s * m - 0.014, y + 0.018, z - 0.066, 0.012, 0.009, 0.006, 0, 0, 0, true)
-}
-function face(g, h) {
-  const tone = skin[h],
-    hair = h === 3 ? 0xe1d7eb : 0x201525
-  form(g, tone, [
-    [-0.185, 0.054, 0.065, -0.044],
-    [-0.14, 0.109, 0.114, -0.028],
-    [-0.06, 0.145, 0.155, -0.012],
-    [0.037, 0.158, 0.17],
-    [0.12, 0.145, 0.15],
-    [0.185, 0.093, 0.112],
-    [0.2, 0.03, 0.048],
-  ])
-  if (h === 2) {
-    form(
-      g,
-      cloth[h],
-      [
-        [-0.22, 0.205, 0.205],
-        [-0.19, 0.245, 0.235],
-        [0.095, 0.235, 0.23],
-        [0.135, 0.198, 0.205],
-      ],
-      32,
-    )
-    form(g, coal, [
-      [0.085, 0.25, 0.241],
-      [0.1, 0.263, 0.25],
-      [0.16, 0.26, 0.25],
-      [0.18, 0.248, 0.23],
-    ])
-    oval(g, coal, 0, 0.157, 0, 0.239, 0.124, 0.22)
-    for (let j = 0; j < 24; j++) {
-      let t = (j * P) / 12
-      sweep(
-        g,
-        edge,
-        [
-          [sin(t) * 0.251, 0.106, cos(t) * 0.245],
-          [sin(t) * 0.25, 0.174, cos(t) * 0.236],
-          [sin(t) * 0.19, 0.23, cos(t) * 0.179],
-        ],
-        0.01,
-        0.005,
-      )
-    }
-    goggles(g, 0, -0.033, -0.23, 0, 0.102, 0xffbb37)
-    for (let s of sides) {
-      oval(g, leather, 0.231 * s, -0.025, 0, 0.063, 0.124, 0.108)
-      oval(g, brass, 0.258 * s, -0.025, 0, 0.042, 0.086, 0.082)
-    }
-    for (let j = -2; j <= 2; j++) oval(g, black, j * 0.046, -0.156, 0.221, 0.015, 0.036, 0.012)
-    return
-  }
-  if (h === 0) {
-    const hat = node(g, 'fedora', 0, 0.062, 0)
-    hat.rotation.z = -0.097
-    hat.rotation.x = -0.08
-    form(
-      hat,
-      coal,
-      [
-        [-0.02, 0.19, 0.22],
-        [-0.014, 0.414, 0.394],
-        [0, 0.446, 0.405],
-        [0.018, 0.426, 0.396],
-        [0.04, 0.226, 0.227],
-        [0.076, 0.218, 0.216],
-        [0.197, 0.195, 0.195],
-        [0.216, 0.172, 0.171],
-        [0.218, 0.151, 0.145],
-        [0.194, 0.123, 0.124],
-      ],
-      44,
-    )
-    form(hat, leather, [
-      [0.034, 0.229, 0.23],
-      [0.096, 0.22, 0.219],
-    ])
-    hoop(hat, brass, 0, 0.033, 0, 0.229, 0.006, H)
-    const pin = node(hat, 'ace', 0.177, 0.112, 0.139)
-    pin.rotation.y = 0.86
-    pin.rotation.z = -0.29
-    plate(
-      pin,
-      brass,
-      [
-        [-0.042, -0.059],
-        [0.043, -0.059],
-        [0.043, 0.061],
-        [-0.042, 0.061],
-      ],
-      0,
-    )
-    gem(pin, black, 0, 0, 0.029, 0.026, 0.038, 0.008)
-    for (let s of sides)
-      oval(g, 0xffae32, 0.063 * s, -0.021, -0.167, 0.044, 0.012, 0.009, 0, -s * 0.28, s * 0.23, true)
-    for (let j = 0; j < 3; j++)
-      oval(
-        g,
-        j === 1 ? 0xad171d : scarlet,
-        0,
-        -0.159 + j * 0.04,
-        0,
-        0.189,
-        0.064,
-        0.204,
-        0,
-        0,
-        0.12 * j - 0.1,
-      )
-    return
-  }
-  if (h === 4) {
-    // Folded hood with the opening built into the front rim.
-    form(g, cloth[h], [
-      [-0.254, 0.24, 0.211, 0.087],
-      [-0.161, 0.236, 0.226, 0.05],
-      [0.023, 0.232, 0.251, 0.025],
-      [0.16, 0.203, 0.224, 0.015],
-      [0.233, 0.139, 0.17, 0.008],
-      [0.257, 0.046, 0.068, 0],
-    ])
-    oval(g, black, 0, -0.04, -0.141, 0.19, 0.218, 0.137)
-    for (let s of sides) {
-      sweep(
-        g,
-        0xffc930,
-        [
-          [0, 0.177, -0.208],
-          [s * 0.146, 0.115, -0.223],
-          [s * 0.201, -0.031, -0.177],
-          [s * 0.165, -0.21, -0.112],
-        ],
-        0.029,
-        0.022,
-      )
-      goggles(g, s, 0.002, -0.256, 0.083, 0.063, aqua)
-      sweep(
-        g,
-        0xa96712,
-        [
-          [s * 0.183, -0.164, 0.19],
-          [s * 0.16, 0.096, 0.196],
-          [s * 0.086, 0.225, 0.108],
-        ],
-        0.008,
-      )
-    }
-    oval(g, leather, 0, -0.112, -0.264, 0.068, 0.062, 0.034)
-    for (let j = -1; j <= 1; j++) oval(g, coal, j * 0.027, -0.111, -0.296, 0.006, 0.032, 0.006)
-    return
-  }
-  for (let s of sides) {
-    oval(g, tone, s * 0.15, -0.035, 0, 0.032, 0.049, 0.028)
-    oval(g, black, s * 0.068, -0.014, -0.157, 0.051, 0.021, 0.009, 0, -s * 0.28, s * 0.16)
-    oval(
-      g,
-      h === 1 ? 0xffe2aa : accent[h],
-      s * 0.069,
-      -0.015,
-      -0.165,
-      0.028,
-      0.01,
-      0.009,
-      0,
-      0,
-      s * 0.13,
-      true,
-    )
-    if (h === 1) oval(g, black, s * 0.067, -0.015, -0.173, 0.008, 0.011, 0.005)
-    sweep(
-      g,
-      hair,
-      [
-        [s * 0.024, 0.016, -0.18],
-        [s * 0.091, 0.038, -0.155],
-        [s * 0.129, 0.029, -0.124],
-      ],
-      0.012,
-      0.005,
-    )
-    if (h !== 5) hoop(g, brass, s * 0.17, -0.109, -0.002, 0.049, 0.008, 0, s * 0.43)
-  }
-  oval(g, tone, 0, -0.054, -0.169, 0.026, 0.041, 0.025)
-  sweep(
-    g,
-    h === 3 ? 0x660f39 : 0x521527,
-    [
-      [-0.047, -0.1, -0.144],
-      [0, -0.107, -0.159],
-      [0.048, -0.095, -0.146],
-    ],
-    0.008,
-    0.006,
-  )
-  oval(g, hair, 0, 0.117, 0.055, 0.189, 0.155, 0.191)
-  if (h === 1) {
-    for (let j = 0; j < 23; j++) {
-      const a = j * 2.4,
-        r = 0.158 + 0.04 * sin(j * 3)
-      oval(g, hair, r * cos(a), 0.24 + 0.102 * cos(j * 1.38), 0.163 + r * sin(a), 0.11, 0.12, 0.111)
-    }
-    for (let s of sides) goggles(g, s, 0.123, -0.145, 0.088, 0.069, 0x16bfb8)
-    sweep(
-      g,
-      brass,
-      [
-        [-0.19, 0.11, 0],
-        [0, 0.235, 0.04],
-        [0.19, 0.11, 0],
-      ],
-      0.012,
-    )
-  } else if (h === 3) {
-    oval(g, hair, 0, 0.013, 0.12, 0.209, 0.203, 0.141)
-    for (let s of sides)
-      for (let j = 0; j < 6; j++) {
-        const z = -0.12 + j * 0.054
-        sweep(
-          g,
-          j % 2 ? hair : 0xc0b4da,
-          [
-            [s * 0.05, 0.204, z * 0.46],
-            [s * 0.166, 0.135, z],
-            [s * 0.19, -0.014, z - 0.015],
-            [s * 0.182, -0.112, z + 0.032],
-            [s * 0.24, -0.146, z + 0.052],
-          ],
-          0.05,
-          0.022,
-        )
-      }
-    for (let j = 0; j < 3; j++)
-      sweep(
-        g,
-        hair,
-        [
-          [0.114, 0.155 + j * 0.025, -0.09],
-          [0.02, 0.143 + j * 0.031, -0.18],
-          [-0.135, 0.062 + j * 0.034, -0.141],
-          [-0.151, -0.048, -0.089],
-        ],
-        0.043,
-        0.018,
-      )
-    gem(g, lilac, 0, 0.064, -0.17, 0.018, 0.033, 0.009, 0, 0, 0, true)
-  } else {
-    for (let s of sides) {
-      sweep(
-        g,
-        0xab1429,
-        [
-          [s * 0.129, 0.062, -0.105],
-          [s * 0.18, 0.155, -0.112],
-          [s * 0.187, 0.302, -0.058],
-        ],
-        0.048,
-        0.002,
-      )
-      sweep(
-        g,
-        hair,
-        [
-          [s * 0.079, 0.21, -0.092],
-          [s * 0.163, 0.112, 0.015],
-          [s * 0.183, -0.091, 0.053],
-          [s * 0.198, -0.24, 0.2],
-        ],
-        0.057,
-        0.009,
-      )
-      sweep(
-        g,
-        silk,
-        [
-          [s * 0.104, -0.145, -0.141],
-          [s * 0.082, -0.056, -0.197],
-        ],
-        0.019,
-        0.002,
-      )
-    }
-    oval(g, hair, 0, 0.245, 0.127, 0.123, 0.111, 0.108)
-    hoop(g, brass, 0, 0.189, 0.12, 0.085, 0.014, H)
-    oval(g, coal, 0, -0.121, -0.087, 0.148, 0.098, 0.119)
-    for (let j = -2; j <= 2; j++) oval(g, brass, 0.033 * j, -0.127, -0.194, 0.007, 0.039, 0.009)
-  }
-}
+import { human, locomotion } from './human.js'
 function outfit(t, h) {
-  const c = cloth[h]
-  if (h === 2) {
-    form(t, c, [
-      [0.04, 0.236, 0.21],
-      [0.19, 0.39, 0.269],
-      [0.459, 0.455, 0.322],
-      [0.563, 0.382, 0.276],
-      [0.617, 0.253, 0.194],
-    ])
-    for (let s of sides) {
-      form(
-        t,
-        edge,
-        [
-          [0.278, 0.062, 0.062, 0.233, s * 0.368],
-          [0.71, 0.064, 0.064, 0.233, s * 0.368],
-          [0.72, 0.082, 0.082, 0.233, s * 0.368],
-          [0.76, 0.083, 0.083, 0.233, s * 0.368],
-        ],
-        16,
-      )
-      oval(t, black, s * 0.368, 0.758, 0.233, 0.062, 0.009, 0.062)
-      for (let j = 0; j < 3; j++) hoop(t, brass, s * 0.368, 0.35 + j * 0.092, 0.233, 0.07, 0.014, H)
-    }
-    for (let s of sides) {
-      oval(t, coal, 0, 0.34, s * 0.302, 0.207, 0.207, 0.054)
-      hoop(t, brass, 0, 0.34, s * 0.354, 0.16, 0.023)
-      oval(t, 0xffaf35, 0, 0.34, s * 0.365, 0.121, 0.122, 0.021, 0, 0, 0, true)
-      for (let j = -1; j <= 1; j++) oval(t, coal, 0.073 * j, 0.34, s * 0.387, 0.012, 0.127, 0.011)
-    }
-    return
-  }
-  if (h === 0) {
-    for (let s of sides) {
-      plate(
-        t,
-        edge,
-        [
-          [s * 0.04, 0.23],
-          [s * 0.142, 0.601],
-          [s * 0.354, 0.545],
-          [s * 0.226, 0.457],
-          [s * 0.262, 0.424],
-        ],
-        -0.187,
-      )
-      sweep(
-        t,
-        brass,
-        [
-          [s * 0.041, 0.239, -0.211],
-          [s * 0.256, 0.423, -0.213],
-          [s * 0.231, 0.459, -0.213],
-        ],
-        0.008,
-      )
-    }
-    sweep(
-      t,
-      leather,
-      [
-        [0.239, 0.562, 0.055],
-        [0.197, 0.483, 0.165],
-        [0, 0.277, 0.184],
-        [-0.18, 0.066, 0.117],
-      ],
-      0.063,
-      0.047,
-    )
-    for (let j = 0; j < 6; j++) {
-      let x = 0.165 - 0.055 * j,
-        y = 0.452 - 0.058 * j
-      sweep(
-        t,
-        brass,
-        [
-          [x - 0.043, y + 0.034, 0.22],
-          [x + 0.038, y - 0.041, 0.22],
-        ],
-        0.018,
-      )
-      oval(t, silk, x - 0.043, y + 0.034, 0.22, 0.018, 0.018, 0.018)
-    }
-  }
   if (h === 1) {
-    for (let j = 0; j < 4; j++) oval(t, brass, 0, 0.149 + j * 0.093, -0.159 - j * 0.009, 0.014, 0.014, 0.014)
     for (let s of sides) {
-      sweep(
-        t,
-        0x482923,
-        [
-          [s * 0.169, 0.535, 0.071],
-          [s * 0.224, 0.398, -0.136],
-          [s * 0.142, 0.133, -0.113],
-        ],
-        0.026,
-      )
-      for (let j = 0; j < 3; j++)
-        sweep(
-          t,
-          brass,
-          [
-            [s * 0.077, 0.367 - j * 0.021, -0.186],
-            [s * (0.162 - j * 0.013), 0.409 - j * 0.031, -0.172],
-          ],
-          0.007,
-        )
       const jet = node(t, 'jet' + s, s * 0.142, 0.317, 0.232)
       form(jet, leather, [
         [-0.273, 0.109],
@@ -448,24 +48,23 @@ function outfit(t, h) {
   }
   if (h === 3) {
     for (let s of sides) {
-      for (let j = 0; j < 3; j++)
-        sweep(
-          t,
-          0xbaa1d1,
-          [
-            [s * 0.032, 0.121 + j * 0.039, -0.151],
-            [s * 0.122, 0.167 + j * 0.038, -0.148],
-            [s * 0.214, 0.298 + j * 0.033, -0.115],
-          ],
-          0.006,
-        )
+      sweep(
+        t,
+        brass,
+        [
+          [s * 0.119, 0.629, -0.049],
+          [s * 0.087, 0.55, -0.146],
+          [0, 0.521, -0.202],
+        ],
+        0.005,
+      )
       const collar = plate(
         t,
         0x331a54,
         [
           [s * 0.06, 0.47],
           [s * 0.28, 0.38],
-          [s * 0.41, 0.846],
+          [s * 0.348, 0.79],
           [s * 0.142, 0.684],
         ],
         0.055,
@@ -477,31 +76,16 @@ function outfit(t, h) {
         brass,
         [
           [s * 0.29, 0.406, 0.144],
-          [s * 0.395, 0.823, 0.191],
+          [s * 0.34, 0.78, 0.191],
           [s * 0.143, 0.68, 0.145],
         ],
         0.009,
       )
     }
-    hoop(t, brass, 0, 0.41, -0.201, 0.073, 0.013)
-    gem(t, lilac, 0, 0.414, -0.209, 0.042, 0.069, 0.033, 0, 0, 0, true)
+    hoop(t, brass, 0, 0.475, -0.202, 0.046, 0.006)
+    gem(t, lilac, 0, 0.475, -0.202, 0.03, 0.044, 0.019, 0, 0, 0, true)
   }
   if (h === 4) {
-    for (let s of sides) {
-      for (let d of [-1, 1])
-        sweep(
-          t,
-          leather,
-          [
-            [s * 0.236, 0.561, 0.018],
-            [s * 0.184, 0.434, 0.167 * d],
-            [s * 0.126, 0.144, 0.151 * d],
-            [s * 0.172, 0.043, 0.107 * d],
-          ],
-          0.035,
-        )
-      hoop(t, brass, s * 0.152, 0.304, 0.178, 0.046, 0.009)
-    }
     oval(t, coal, 0, 0.346, 0.162, 0.153, 0.166, 0.068)
     hoop(t, brass, 0, 0.346, 0.218, 0.118, 0.014)
     gem(t, aqua, 0, 0.346, 0.225, 0.056, 0.1, 0.023, 0, 0, 0, true)
@@ -518,190 +102,344 @@ function outfit(t, h) {
         ],
         0.004,
       )
-    for (let s of sides) {
-      sweep(
-        t,
-        0x711736,
+    hoop(t, brass, 0, 0.361, 0.178, 0.097, 0.008)
+    gem(t, rose, 0, 0.361, 0.18, 0.04, 0.073, 0.018, 0, 0, 0, true)
+  }
+  if (h === 2) {
+    for (const side of [-1, 1]) {
+      const patch = node(t, 'patch' + side, 0, 0.39, side * 0.184)
+      patch.rotation.y = side < 0 ? P : 0
+      plate(
+        patch,
+        coal,
         [
-          [s * 0.246, 0.542, -0.022],
-          [s * 0.191, 0.403, -0.151],
-          [-s * 0.08, 0.079, -0.121],
+          [-0.16, -0.066],
+          [0.16, -0.066],
+          [0.16, 0.066],
+          [-0.16, 0.066],
         ],
-        0.051,
+        0,
+        0.012,
+        false,
+        0.005,
       )
+      for (let j = -1; j <= 1; j++)
+        plate(
+          patch,
+          brass,
+          [
+            [j * 0.056 - 0.026, -0.04],
+            [j * 0.056 + 0.008, -0.04],
+            [j * 0.056 + 0.026, 0.04],
+            [j * 0.056 - 0.008, 0.04],
+          ],
+          0.014,
+          0.002,
+          false,
+          0.002,
+        )
+    }
+  }
+}
+function hat(g) {
+  const hat = node(g, 'fedora', 0, 0.062, 0)
+  hat.rotation.z = -0.097
+  hat.rotation.x = -0.08
+  form(
+    hat,
+    coal,
+    [
+      [-0.02, 0.19, 0.22],
+      [-0.014, 0.414, 0.394],
+      [0, 0.446, 0.405],
+      [0.018, 0.426, 0.396],
+      [0.04, 0.226, 0.227],
+      [0.076, 0.218, 0.216],
+      [0.197, 0.195, 0.195],
+      [0.216, 0.172, 0.171],
+      [0.218, 0.151, 0.145],
+      [0.194, 0.123, 0.124],
+    ],
+    44,
+  )
+  form(hat, leather, [
+    [0.034, 0.229, 0.23],
+    [0.096, 0.22, 0.219],
+  ])
+  hoop(hat, brass, 0, 0.033, 0, 0.229, 0.006, H)
+  const pin = node(hat, 'ace', 0.177, 0.112, 0.139)
+  pin.rotation.y = 0.86
+  pin.rotation.z = -0.29
+  plate(
+    pin,
+    brass,
+    [
+      [-0.042, -0.059],
+      [0.043, -0.059],
+      [0.043, 0.061],
+      [-0.042, 0.061],
+    ],
+    0,
+  )
+  gem(pin, black, 0, 0, 0.029, 0.026, 0.038, 0.008)
+}
+function ribbon(parent, h, side) {
+  const rows = 24,
+    len = side === 1 ? 0.63 : 0.85
+  const cloth = new T.PlaneGeometry(1, 1, 2, rows)
+  const mat = new T.MeshPhongMaterial({
+    color: h === 4 ? 0xffad09 : h === 0 ? scarlet : 0x97132b,
+    side: T.DoubleSide,
+  })
+  const sash = new T.Mesh(cloth, mat)
+  sash.frustumCulled = false
+  parent.add(sash)
+  const attr = cloth.attributes.position
+  return (t, speed, standWind) => {
+    const wind = Math.min(1, speed / 22 + 0.39 * standWind)
+    let x = 0,
+      y = 0,
+      z = 0
+    for (let j = 0; j <= rows; j++) {
+      const f = j / rows
+      const angle =
+        0.92 * (1 - wind) + 0.19 * sin(t * (5 + wind * 3) - f * 6 + side * 0.72) + f * (0.46 - 0.38 * wind)
+      const curl = 0.26 * cos(t * 4 - f * 5) + 0.27 * side
+      if (j > 0) {
+        x += 0.008 * sin(t * 3 - f * 4)
+        y -= (sin(angle) * len) / rows
+        z += (cos(angle) * len) / rows
+      }
+      for (let col = -1; col <= 1; col++) {
+        let w = (h === 0 ? 0.085 : 0.057) * (1 - 0.35 * f) * col
+        attr.setXYZ(
+          j * 3 + col + 1,
+          x + w * sin(curl) + (col === 0 ? 0.011 : 0),
+          y + w * cos(curl),
+          z - (col === 0 ? 0.067 : 0) * Math.pow(f, 15),
+        )
+      }
+    }
+    attr.needsUpdate = true
+    cloth.computeVertexNormals()
+  }
+}
+const library = new Map()
+// For the selection stage, each set of shoulder and elbow angles describes a
+// relaxed pose. During play the same joints are driven by locomotion and aim.
+const poseAngles = [
+  [
+    [0.015, 0.15, 0.41, 0.21],
+    [0.26, 0.26, 1.54, 0.02],
+  ],
+  [
+    [-0.13, 0.55, 0.74, 0.25],
+    [0.06, 0.155, 0.28, 0.06],
+  ],
+  [
+    [0.25, 0.27, 1.28, 0.22],
+    [0.42, 0.29, 1.44, 0.22],
+  ],
+  [
+    [0.04, 0.36, 0.56, -0.13],
+    [0.22, 0.5, 1.53, -0.21],
+  ],
+  [
+    [-0.28, 0.22, 0.46, 0.15],
+    [0.36, 0.19, 1.11, 0.03],
+  ],
+  [
+    [-0.02, 0.28, 0.52, 0.14],
+    [-0.23, 0.27, 0.27, 0.03],
+  ],
+]
+// Accessories are attached in bind space. No geometry substitutes for the body.
+function costume(h, slim) {
+  const pieces = {}
+  function part(bone, x = 0, y = 0, z = 0) {
+    const item = (pieces[bone] = new T.Group())
+    item.position.set(x, y, z)
+    return item
+  }
+  const light = accent[h],
+    metal = h === 3 ? 0xf1c97d : h === 5 ? 0xc2a6ab : brass
+  const t = part('Spine2', 0, slim ? -0.322 : -0.334, slim ? 0.009 : -0.02)
+  t.scale.set(slim ? 0.645 : h === 2 ? 0.72 : 0.763, slim ? 0.754 : 0.816, slim ? 0.736 : 0.818)
+  outfit(t, h)
+  if ([0, 5].includes(h)) {
+    const neck = part('Neck', 0, -0.026, slim ? -0.033 : -0.012)
+    for (let i = 0; i < 5; i++) {
+      const shade = new T.Color(h === 0 ? 0x9e1720 : 0x761228).multiplyScalar(0.77 + 0.09 * i)
+      const band = node(neck, 'fold' + i, 0, 0.013 * i, 0)
+      band.rotation.z = 0.094 * sin(i * 1.55)
+      band.rotation.x = -0.12 + 0.03 * i
+      const w = (slim ? 0.127 : 0.15) - i * 0.008
+      form(
+        band,
+        shade,
+        [
+          [-0.022, w - 0.016, w * 0.91],
+          [-0.009, w, w * 1.02],
+          [0.004, w + 0.003, w * 1.03],
+          [0.018, w - 0.005, w * 0.95],
+        ],
+        36,
+      )
+    }
+  }
+  if (h === 0) {
+    const crown = part('Head', 0, 0.102, 0)
+    crown.scale.set(0.55, 0.57, 0.597)
+    hat(crown)
+    for (const s of sides) {
+      const flap = plate(
+        t,
+        0x493029,
+        [
+          [s * 0.023, 0.23],
+          [s * 0.125, 0.585],
+          [s * 0.271, 0.55],
+          [s * 0.205, 0.458],
+          [s * 0.245, 0.425],
+        ],
+        -0.195,
+        0.03,
+        false,
+        0.007,
+      )
+      flap.rotation.y = -s * 0.12
       sweep(
         t,
         brass,
         [
-          [s * 0.222, 0.549, -0.091],
-          [s * 0.143, 0.406, -0.193],
-          [-s * 0.104, 0.096, -0.152],
+          [s * 0.033, 0.25, -0.192],
+          [s * 0.238, 0.43, -0.168],
+          [s * 0.204, 0.454, -0.173],
         ],
-        0.008,
+        0.006,
+      )
+      for (let j = 0; j < 3; j++) oval(t, brass, s * 0.103, 0.14 + j * 0.052, -0.151, 0.012, 0.012, 0.008)
+    }
+  }
+  const belt = part('Pelvis', 0, 0.065, slim ? 0.013 : 0)
+  if ([0, 1, 4].includes(h)) belt.position.y -= 0.012
+  belt.rotation.z = 0.103
+  const w = slim ? 0.169 : 0.187
+  {
+    form(belt, leather, [
+      [-0.041, w, 0.131],
+      [0.02, w, 0.129],
+    ])
+    for (const d of [-1, 1]) {
+      oval(belt, metal, 0, -0.01, d * 0.127, 0.047, 0.037, 0.012)
+      gem(belt, coal, 0, -0.01, d * 0.14, 0.034, 0.031, 0.01)
+      gem(belt, light, 0, -0.01, d * 0.15, 0.014, 0.021, 0.01, 0, 0, 0, true)
+    }
+    for (let j = 0; j < 18; j++) {
+      const a = (j * P) / 9
+      if (j % 9)
+        oval(
+          belt,
+          j % 3 === 0 ? metal : edge,
+          Math.sin(a) * w,
+          -0.009,
+          0.118 * cos(a),
+          0.015,
+          0.034,
+          0.01,
+          0,
+          a,
+        )
+    }
+  }
+  for (const s of sides) {
+    if (h === 1 || h === 4) {
+      const strap = h === 1 ? 0x533026 : 0x213244
+      sweep(
+        t,
+        strap,
+        [
+          [s * 0.17, 0.028, -0.144],
+          [s * 0.191, 0.31, -0.187],
+          [s * 0.211, 0.5, -0.133],
+          [s * 0.174, 0.609, 0.01],
+          [s * 0.18, 0.38, 0.184],
+        ],
+        0.023,
+      )
+      hoop(t, brass, s * 0.189, 0.29, -0.209, 0.03, 0.006)
+    }
+    if (h === 2) {
+      const guard = part((s === 1 ? 'R' : 'L') + 'UpperArm')
+      form(
+        guard,
+        edge,
+        [
+          [-0.055, 0.115, 0.123],
+          [-0.039, 0.127, 0.139],
+          [0.042, 0.121, 0.134],
+          [0.089, 0.083, 0.108],
+          [0.093, 0.042, 0.064],
+        ],
+        16,
+      )
+      hoop(guard, brass, 0, -0.032, 0, 0.135, 0.008, H)
+      gem(guard, light, 0, 0.002, -0.136, 0.032, 0.036, 0.01, 0, 0, 0, true)
+    }
+    const limb = s === 1 ? 'R' : 'L'
+    const cuff = part(limb + 'Forearm')
+    const gauntlet = node(cuff, 'bracer')
+    gauntlet.quaternion.setFromUnitVectors(
+      new T.Vector3(0, -1, 0),
+      new T.Vector3(s * 0.014, -0.25, -0.066).normalize(),
+    )
+    const r = h === 2 ? 0.084 : 0.065
+    form(gauntlet, h === 0 ? leather : edge, [
+      [-0.246, r * 0.85],
+      [-0.218, r],
+      [-0.106, r * 1.1],
+      [-0.084, r * 1.15],
+    ])
+    for (let j = 0; j < 3; j++)
+      hoop(
+        gauntlet,
+        j === 1 ? light : metal,
+        0,
+        -0.115 - 0.047 * j,
+        0,
+        r * (1.13 - j * 0.06),
+        0.003,
+        H,
+        0,
+        0,
+        j === 1,
+      )
+    if ([3, 5].includes(h)) {
+      const tail = node(belt, 'coat' + s, 0.07 * s, 0.028, 0.064)
+      tail.scale.set(0.59, 0.73, 0.53)
+      const end = h === 3 ? -0.9 : -0.684
+      form(tail, h === 5 ? 0x681731 : cloth[h], [
+        [end, 0.169, 0.037, 0.313, 0.135 * s],
+        [end + 0.14, 0.174, 0.058, 0.277, 0.102 * s],
+        [-0.29, 0.158, 0.069, 0.159, 0.04 * s],
+        [-0.055, 0.13, 0.058, 0.081],
+      ])
+      sweep(
+        tail,
+        metal,
+        [
+          [s * 0.124, -0.105, 0.12],
+          [s * 0.214, -0.36, 0.249],
+          [s * 0.262, end + 0.025, 0.335],
+        ],
+        0.007,
       )
     }
-    hoop(t, brass, 0, 0.361, 0.178, 0.097, 0.008)
-    gem(t, rose, 0, 0.361, 0.18, 0.04, 0.073, 0.018, 0, 0, 0, true)
-  }
-  for (let j = 0; j < 3; j++) {
-    const wrap =
-      h === 0
-        ? [0x98152a, scarlet, 0xf43c21][j]
-        : h === 1
-          ? silk
-          : h === 3
-            ? 0x291442
-            : h === 4
-              ? 0xffb109
-              : 0x891733
-    oval(
-      t,
-      wrap,
-      0,
-      0.53 + j * 0.052,
-      0.003,
-      0.299 - j * 0.031,
-      0.082,
-      0.238 - j * 0.009,
-      0.05,
-      -0.1,
-      j * 0.08 - 0.064,
-    )
-  }
-}
-function hero(h) {
-  const g = new T.Group(),
-    root = node(g, 'hips', 0, 1, 0),
-    t = node(root, 'chest'),
-    head = node(t, 'head', 0, 0.803, -0.014)
-  const c = cloth[h],
-    big = h === 2,
-    slim = h === 1 || h === 3 || h === 4,
-    suit = h === 4 ? 0x133244 : c
-  const width = slim ? 0.88 : 1
-  oval(root, coal, 0, 0.015, 0, big ? 0.301 : 0.227, 0.169, 0.162)
-  form(t, suit, [
-    [-0.035, 0.208 * width, 0.148],
-    [0.09, 0.196 * width, 0.132],
-    [0.201, 0.206 * width, 0.149],
-    [0.36, 0.286 * width, 0.183],
-    [0.45, 0.315 * width, 0.183],
-    [0.505, 0.298 * width, 0.149],
-    [0.557, 0.189, 0.133],
-    [0.59, 0.099, 0.098],
-  ])
-  form(t, skin[h], [
-    [0.526, 0.102],
-    [0.723, 0.086],
-  ])
-  const belt = big ? 0.294 : 0.213
-  form(root, leather, [
-    [-0.009, belt, 0.164],
-    [0.067, belt, 0.16],
-  ])
-  for (let s of sides) {
-    oval(root, brass, 0, 0.026, 0.162 * s, 0.065, 0.044, 0.013)
-    oval(root, leather, belt * s, 0.003, 0.052, 0.065, 0.095, 0.081)
-    gem(root, brass, belt * s, 0.005, 0.135, 0.014, 0.018, 0.01)
-  }
-  face(head, h)
-  outfit(t, h)
-  for (let s of sides) {
-    const hip = node(root, 'thigh' + s, (big ? 0.18 : 0.127) * s, -0.016, 0)
-    const knee = node(hip, 'shin' + s, 0, -0.43, 0),
-      foot = node(knee, 'foot' + s, 0, -0.434, 0)
-    const pants = h === 1 ? 0x413142 : h === 3 ? 0x281938 : h === 2 ? edge : coal
-    form(hip, pants, [
-      [-0.43, 0.082, 0.084],
-      [-0.382, 0.094, 0.108],
-      [-0.289, 0.106, 0.117, 0.003],
-      [-0.11, 0.131, 0.144, 0.015],
-      [-0.028, 0.127, 0.134],
-      [0.027, 0.109, 0.113],
-    ])
-    form(hip, h === 3 ? brass : leather, [
-      [-0.251, 0.114, 0.125],
-      [-0.205, 0.119, 0.133],
-    ])
-    oval(knee, big ? c : edge, 0, -0.016, -0.028, 0.098, 0.109, 0.103)
-    form(knee, h === 1 ? leather : h === 4 ? 0x183948 : coal, [
-      [-0.445, 0.076, 0.088],
-      [-0.337, 0.069, 0.075],
-      [-0.163, 0.103, 0.114, 0.022],
-      [-0.09, 0.109, 0.11, 0.014],
-      [0, 0.081, 0.084],
-    ])
-    for (let y of [-0.352, -0.116])
-      form(knee, y === -0.116 ? brass : edge, [
-        [y, 0.111, 0.12, 0.012],
-        [y + 0.025, 0.113, 0.122, 0.012],
-      ])
-    oval(foot, coal, 0, -0.034, -0.051, 0.105, 0.088, 0.171)
-    oval(foot, black, 0, -0.087, -0.057, 0.109, 0.035, 0.176)
-    oval(foot, h === 4 ? c : edge, 0, -0.04, -0.145, 0.102, 0.064, 0.104)
-    if (big) {
-      hip.scale.x = hip.scale.z = 1.33
-      oval(knee, c, 0, -0.218, 0, 0.136, 0.194, 0.122)
-    }
-    const arm = node(t, 'arm' + s, (big ? 0.462 : slim ? 0.275 : 0.316) * s, 0.443, 0)
-    const elbow = node(arm, 'fore' + s, 0, -0.315, 0),
-      hand = node(elbow, 'hand' + s, 0, -0.305, 0)
-    const shoulder = big ? 0.226 : slim ? 0.111 : 0.137
-    oval(arm, h === 4 ? c : suit, 0, -0.042, 0, shoulder, shoulder * 1.15, shoulder * 1.14)
-    form(arm, big ? edge : suit, [
-      [-0.344, 0.077, 0.073],
-      [-0.251, 0.087, 0.094],
-      [-0.125, 0.105, 0.108],
-      [-0.03, 0.1, 0.109],
-    ])
-    oval(elbow, coal, 0, 0, 0, 0.088, 0.082, 0.089)
-    const bracer = big ? c : h === 0 ? leather : h === 4 ? brass : h === 1 ? c : edge
-    form(elbow, bracer, [
-      [-0.323, 0.067],
-      [-0.236, 0.087],
-      [-0.105, 0.099],
-      [-0.054, 0.089],
-      [0, 0.072],
-    ])
-    for (let y of [-0.272, -0.101]) hoop(elbow, brass, 0, y, 0, y === -0.101 ? 0.1 : 0.085, 0.012, H)
-    oval(hand, coal, 0, -0.059, 0, 0.073, 0.105, 0.078)
-    oval(hand, leather, -s * 0.064, -0.066, -0.014, 0.027, 0.052, 0.034)
-    for (let j = -1; j <= 2; j++) oval(hand, edge, 0, -0.129, j * 0.033 - 0.017, 0.051, 0.045, 0.021)
-    if (big) {
-      oval(arm, coal, 0, -0.095, 0, 0.241, 0.115, 0.254)
-      hoop(arm, brass, 0, -0.082, 0, 0.248, 0.027, H)
-      elbow.scale.x = elbow.scale.z = 1.95
-    } else {
-      hoop(arm, brass, 0, -0.17, 0, 0.107, 0.012, H)
-      if (h === 0 || h === 5 || h === 3) {
-        const tail = node(root, 'coat' + s, s * 0.096, 0.049, 0.069)
-        const bottom = h === 3 ? -0.912 : -0.694
-        form(
-          tail,
-          h === 3 ? 0x4a1c76 : h === 0 ? 0x1e2538 : 0x661127,
-          [
-            [bottom, 0.179, 0.058, 0.304, 0.105 * s],
-            [bottom + 0.13, 0.175, 0.079, 0.273, 0.086 * s],
-            [-0.248, 0.143, 0.108, 0.154, 0.033 * s],
-            [-0.05, 0.128, 0.078, 0.092],
-          ],
-          18,
-        )
-        sweep(
-          tail,
-          h === 3 ? lilac : brass,
-          [
-            [s * 0.128, -0.132, 0.168],
-            [s * 0.209, -0.368, 0.251],
-            [s * 0.245, bottom + 0.019, 0.334],
-          ],
-          0.008,
-        )
-      }
-      if ([0, 4, 5].includes(h)) {
-        node(t, 'silk' + s, -0.123, 0.571, 0.169)
-      }
-    }
+    if ([0, 5].includes(h)) node(t, 'silk' + s, -0.07 + s * 0.045, 0.594, 0.172)
+    const hand = part(limb + 'Hand')
+    hand.scale.setScalar(0.53)
+    hand.rotation.z = 0
+    hand.rotation.x = 0.05
     if ((s === 1 && [0, 1].includes(h)) || h === 4) {
       const focus = node(hand, 'focus', 0.011, -0.09, 0)
       if (h === 4) focus.scale.set(0.89, 0.52, 0.89)
@@ -765,212 +503,132 @@ function hero(h) {
       hoop(hand, brass, 0, -0.121, -0.113, 0.109, 0.017)
     }
     if (h === 3) {
-      oval(hand, lilac, 0, -0.218, -0.025, 0.064, 0.064, 0.064, 0, 0, 0, true)
-      hoop(hand, brass, 0, -0.218, -0.025, 0.104, 0.008, 0, 1)
+      oval(hand, lilac, 0, -0.36, -0.086, 0.064, 0.064, 0.064, 0, 0, 0, true)
+      hoop(hand, brass, 0, -0.36, -0.086, 0.104, 0.008, 0, 1)
     }
   }
-  return bake(g)
+  for (const part of Object.values(pieces)) bake(part)
+  return pieces
 }
-// A continuous cloth strip per tail. A traveling wave follows the curved spine.
-// Vary the curvature and flutter with the hero's horizontal speed.
-function ribbon(parent, h, side) {
-  const rows = 24,
-    len = side === 1 ? 0.91 : 1.17
-  const cloth = new T.PlaneGeometry(1, 1, 2, rows)
-  const mat = new T.MeshPhongMaterial({
-    color: h === 4 ? 0xffad09 : h === 0 ? scarlet : 0x97132b,
-    side: T.DoubleSide,
-  })
-  const sash = new T.Mesh(cloth, mat)
-  sash.frustumCulled = false
-  parent.add(sash)
-  const attr = cloth.attributes.position
-  return (t, speed) => {
-    const wind = Math.min(1, speed / 22)
-    let x = 0,
-      y = 0,
-      z = 0
-    for (let j = 0; j <= rows; j++) {
-      const f = j / rows
-      const angle = 0.26 * sin(t * (5 + wind * 3) - f * 6 + side * 0.72) + f * (0.46 - 0.38 * wind)
-      const curl = 0.26 * cos(t * 4 - f * 5) + 0.27 * side
-      if (j > 0) {
-        x += 0.008 * sin(t * 3 - f * 4)
-        y -= (sin(angle) * len) / rows
-        z += (cos(angle) * len) / rows
-      }
-      for (let col = -1; col <= 1; col++) {
-        let w = (h === 0 ? 0.085 : 0.057) * (1 - 0.35 * f) * col
-        attr.setXYZ(
-          j * 3 + col + 1,
-          x + w * sin(curl) + (col === 0 ? 0.011 : 0),
-          y + w * cos(curl),
-          z - (col === 0 ? 0.067 : 0) * Math.pow(f, 15),
-        )
-      }
-    }
-    attr.needsUpdate = true
-    cloth.computeVertexNormals()
-  }
-}
-const library = new Map()
 export function createHero(h) {
-  if (!library.has(h)) library.set(h, hero(h))
-  const g = library.get(h).clone(),
-    b = {}
-  g.traverse((o) => {
+  const g = new T.Group()
+  const { root, b, slim, dispose } = human(h, h === 4 ? 0xe0950d : cloth[h], accent[h])
+  if (!library.has(h)) library.set(h, costume(h, slim))
+  for (const [bone, item] of Object.entries(library.get(h))) b[bone].add(item.clone())
+  const ribbons = {}
+  root.traverse((o) => {
     if (o.name) b[o.name] = o
   })
-  const ribbons = {}
   for (const s of sides) if (b['silk' + s]) ribbons[s] = ribbon(b['silk' + s], h, s)
-  let phase = 0,
-    prior = 0,
+  g.add(root)
+  g.scale.setScalar([1.125, 1.195, 1.242, 1.19, 1.088, 1.17][h])
+  const capture = locomotion(b, slim),
+    pose = new T.Quaternion(),
+    euler = new T.Euler()
+  let stand = 0,
+    wasAir = false,
     landing = 0,
-    kick = 0,
-    tilt = 0,
-    down = 0,
-    takeoff = 0,
+    phase = 0,
     run = 0,
+    air = 0,
     slide = 0,
+    down = 0,
     pull = 0,
-    prevY = 0,
     aim = 0,
-    swipe = 0,
-    sign = 1
+    kick = 0,
+    last = null,
+    side = 0,
+    stride = 1
   function animate(a, t, dt, display = false) {
-    const speed = Math.hypot(a.vx, a.vz),
-      amount = Math.min(1, speed / 9)
-    const smooth = (x, y, k = 13) => x + (y - x) * (1 - Math.exp(-k * dt))
-    if (prior !== a.shots) {
-      kick = 1
-      swipe = 1
-      sign *= -1
-      prior = a.shots
-    }
-    const holding = h === 3 || h === 5
-    if (a.ground && prevY < -5) landing = Math.min(-prevY / 26, 1)
-    prevY = a.vy
-    landing *= Math.exp(-dt * 11)
-    down = smooth(down, a.hp <= 0 ? 1 : 0, 8)
-    slide = smooth(slide, a.sliding ? 1 : 0)
-    takeoff = smooth(takeoff, a.ground ? 0 : 1)
-    run = smooth(run, amount * (a.ground && !a.sliding ? 1 : 0))
+    const smooth = (x, y, k = 13) => x + (y - x) * (1 - Math.exp(-dt * k))
+    const speed = Math.hypot(a.vx, a.vz)
+    stand = smooth(stand, display && a.showPose ? 1 : 0, 7)
+    if (last !== null && a.shots !== last) kick = 1
+    last = a.shots
+    kick *= Math.exp(-dt * 8)
+    if (wasAir && a.ground) landing = 1
+    wasAir = !a.ground
+    landing *= Math.exp(-dt * 10)
+    run = smooth(run, a.ground && !a.sliding ? Math.min(1, speed / 7) : 0)
+    air = smooth(air, a.ground ? 0 : 1)
     pull = smooth(pull, a.rope ? 1 : 0)
-    aim = smooth(aim, display && !kick ? 0 : !display || kick > 0.06 ? 1 : 0)
-    kick *= Math.exp(-dt * 18)
-    swipe = Math.max(0, swipe - dt * 3.4)
-    phase += dt * (h === 2 ? 9 : 12) * Math.min(1.5, 0.51 + speed / 20)
-    const forward = (a.vx * sin(a.yaw) - a.vz * cos(a.yaw)) / Math.max(1, speed)
-    const side = (a.vx * cos(a.yaw) + a.vz * sin(a.yaw)) / Math.max(1, speed)
-    const brace = a.buff.guard || a.buff.parry,
-      hover = h === 1 && a.buff.hover
-    tilt = smooth(tilt, -side * 0.17 * amount - (a.buff.dash ? 0.16 : 0))
-    const bounce = run * 0.046 * cos(phase * 2),
-      breath = sin(t * 2.9) * 0.013
-    b.hips.position.y = 1.013 + breath + bounce - run * 0.066 - slide * 0.41 - down * 0.778 - landing * 0.2
-    b.hips.rotation.set(
-      -0.12 * run * forward - slide * 0.17 - down * 1.42,
-      run * 0.105 * cos(phase),
-      tilt + pull * 0.28,
-    )
-    const slash = h === 5 ? sin(swipe * P) * sign : 0
-    b.chest.rotation.set(
-      -0.03 - 0.17 * run - 0.26 * slide - 0.35 * landing + 0.14 * kick + 0.22 * pull,
-      -0.26 * aim - 0.12 * cos(phase) * run + slash * 0.69,
-      tilt * 0.36,
-    )
-    b.head.rotation.set(
-      0.08 * run + 0.43 * a.pitch + breath,
-      -b.chest.rotation.y * 0.76 + sin(t * 1.72) * 0.044,
-      -tilt * 0.48,
-    )
+    slide = smooth(slide, a.sliding ? 1 : 0)
+    down = smooth(down, a.hp > 0 ? 0 : 1)
+    aim = smooth(aim, display ? 0 : 1)
+    side = smooth(side, (a.vx * cos(a.yaw) + a.vz * sin(a.yaw)) / Math.max(1, speed))
+    stride = smooth(stride, (a.vx * sin(a.yaw) - a.vz * cos(a.yaw)) / Math.max(1, speed))
+    phase = (phase + dt * Math.min(2.47, speed * 0.216) * (stride < -0.15 ? -1 : 1) + 1) % 1
+    const y = capture(t, phase, run)
+    const blink = 1 - 0.97 * Math.exp(-Math.pow((((t + h * 0.53) % 3.71) - 1.82) * 22, 2))
+    for (const s of sides) if (b['eye' + s]) b['eye' + s].scale.y = blink
+    const turn = Math.atan2(side * (stride < -0.15 ? -1 : 1), Math.abs(stride) + 0.05) * run
+    b.Pelvis.position.y = y - 0.49 * slide - 0.46 * down - 0.056 * landing
+    b.Pelvis.rotateY(-turn)
+    b.Spine.rotateY(turn * 0.52)
+    b.Spine2.rotateY(turn * 0.48)
+    b.Spine.rotateX(-0.42 * down + 0.28 * slide - 0.19 * landing)
+    b.Spine.rotateZ(-side * run * 0.16)
+    b.Head.rotateX(-(a.pitch || 0) * 0.55 - 0.26 * down)
+    b.Head.rotateY(0.084 * Math.sin(t * 1.57 + h) * (1 - aim) + 0.27 * stand)
+    b.Head.rotateZ(0.035 * stand * sin(t * 1.34 + h))
+    b.Head.rotateX(-0.053 * stand + 0.031 * sin(t * 1.7) * stand)
+    function layer(bone, weight, x, y, z) {
+      pose.setFromEuler(euler.set(x, y, z, 'YXZ'))
+      bone.quaternion.slerp(pose, Math.min(1, weight))
+    }
     for (const s of sides) {
-      const stride = s * sin(phase),
-        lift = Math.max(0, -s * cos(phase))
-      const hip = b['thigh' + s],
-        knee = b['shin' + s],
-        foot = b['foot' + s]
-      hip.rotation.set(
-        0.129 +
-          run * (stride * 0.75 * forward + 0.24 + lift * 0.18) +
-          takeoff * (0.46 + s * 0.43) +
-          slide * (s === 1 ? 1.42 : 0.52) +
-          landing * 0.43,
-        0,
-        s * 0.116 + run * stride * 0.45 * side,
+      const name = s === 1 ? 'R' : 'L',
+        leg = b[name + 'Thigh'],
+        knee = b[name + 'Calf'],
+        arm = b[name + 'UpperArm'],
+        elbow = b[name + 'Forearm']
+      const special = slide + down + air
+      layer(leg, special, 0.38 + 0.4 * air * s + slide * (s === 1 ? 0.96 : -0.45) + down * 0.28, 0, s * 0.102)
+      layer(knee, special, -0.75 - air * 0.24 * s + slide * (s === 1 ? 0.56 : -1.13) - down * 0.95, 0, 0)
+      layer(b[name + 'Foot'], special, -0.41 * air, 0, 0)
+      knee.rotateX(-landing * 0.46)
+      leg.rotateX(landing * 0.23)
+      const raised = s === 1 ? 1 : [2, 3, 4].includes(h) ? 0.77 : 0
+      const hook = s === -1 ? pull : 0
+      const weight = aim * raised * (0.59 - 0.54 * run) + Math.min(1, kick * 2) * raised + hook
+      layer(
+        arm,
+        weight,
+        0.91 + (a.pitch || 0) * 0.74 + kick * 0.16 + hook * 1.4,
+        -s * 0.13 + (h === 5 ? kick * 0.88 : 0),
+        s * (0.114 + 0.21 * hook),
       )
-      knee.rotation.x =
-        -0.258 -
-        run * (0.16 + lift * 0.95) -
-        takeoff * (0.75 + 0.15 * s) -
-        slide * (s === 1 ? -0.12 : 1.62) -
-        landing * 0.88
-      foot.rotation.x = -(hip.rotation.x + knee.rotation.x) * 0.62 - takeoff * 0.42
-      let arm = b['arm' + s],
-        fore = b['fore' + s],
-        hand = b['hand' + s]
-      let pose = s === 1 ? (holding ? 0.62 : 1.02) : 0.17
-      let bend = s === 1 ? (holding ? 0.83 : 0.54) : 0.67
-      if (h === 4) {
-        pose = 0.9
-        bend = 0.63
+      layer(elbow, weight, 0.31, -s * 0.11, -s * 0.08)
+      if (stand > 0.001) {
+        const [x, z, bend, yaw] = poseAngles[h][s === 1 ? 1 : 0]
+        const breath = 0.033 * sin(t * 2.23 + s)
+        layer(arm, stand, x + breath, s * yaw, s * (z + 0.4 * breath))
+        layer(elbow, stand, bend + breath, 0, -s * 0.099)
       }
-      if (h === 2) {
-        pose = 0.55
-        bend = 0.81
-      }
-      if (h === 3) {
-        pose = 0.38 + 0.46 * kick
-        bend = 1.06
-      }
-      if (s === -1 && pull) {
-        pose += pull * 1.94
-        bend -= pull * 0.42
-      }
-      if (brace) {
-        pose = 0.75
-        bend = 1.67
-      }
-      arm.rotation.x =
-        0.09 +
-        aim * pose +
-        (!display ? a.pitch * 0.62 : 0) * (s === 1 ? 1 : 0.3) -
-        stride * run * (s === -1 ? 0.56 : 0.085) +
-        kick * 0.22
-      arm.rotation.z =
-        s * (0.188 + (h === 2 ? 0.165 : 0) + takeoff * 0.31 + (h === 3 ? 0.4 : 0)) +
-        (s === 1 ? slash * 1.18 : 0)
-      arm.rotation.y = (s === 1 ? 0.26 * aim : 0) + slash * 0.52
-      fore.rotation.x = 0.268 + aim * (bend - 0.268) + kick * 0.13
-      hand.rotation.x = holding ? -0.37 : -kick * 0.11
-      if (b['coat' + s])
-        b['coat' + s].rotation.set(
-          -0.096 - speed * 0.012 - 0.12 * stride * run,
-          0.1 * s,
-          s * (0.05 + 0.045 * sin(t * 5 + s)),
-        )
+      if (b['coat' + s]) b['coat' + s].rotation.x = -0.05 - speed * 0.018 + 0.052 * sin(t * 4 + s)
       if (b['flame' + s])
-        b['flame' + s].scale.y = (hover ? 1.96 : 0.21 + 0.54 * takeoff) * (1 + 0.21 * sin(42 * t + s))
-      if (b['silk' + s]) {
+        b['flame' + s].scale.y = (a.buff?.hover ? 2 : 0.21 + air * 0.4) * (1 + 0.15 * sin(42 * t + s))
+      if (ribbons[s]) {
         b['silk' + s].rotation.set(
-          0.38 - s * 0.18 - Math.min(0.43, speed * 0.022),
-          -0.77 + 0.18 * s + 0.008 * speed,
+          0.29 - 0.18 * s - Math.min(0.43, speed * 0.022),
+          -0.48 + 0.33 * s - 0.39 * stand,
           0.28 * s,
         )
-        ribbons[s](t, speed)
+        ribbons[s](t, speed, stand)
       }
     }
   }
   return {
     g,
+    hand: b.LHand,
     animate,
-    hand: b['hand-1'],
     dispose() {
+      dispose()
       for (const s of sides)
-        if (b['silk' + s]) {
-          const sash = b['silk' + s].children[0]
-          sash.geometry.dispose()
-          sash.material.dispose()
+        if (ribbons[s]) {
+          const strip = b['silk' + s].children[0]
+          strip.geometry.dispose()
+          strip.material.dispose()
         }
     },
   }

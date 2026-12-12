@@ -89,8 +89,7 @@ canvas,
   inset: 0;
 }
 #art {
-  background-size: cover;
-  background-position: 60% 26%;
+  background: linear-gradient(#253041, #7d4c47);
 }
 .shade {
   background:
@@ -151,7 +150,8 @@ nav,
   align-items: center;
   gap: calc(var(--u) * 0.85);
 }
-nav button {
+nav button,
+nav button[data-icon] {
   background: #0d1419e6;
   border: 1px solid #ffedc54d;
   height: calc(var(--u) * 3.34);
@@ -327,7 +327,9 @@ small {
 }
 .portrait img {
   position: absolute;
-  width: 305%;
+  width: 100%;
+  inset: 0;
+  object-fit: cover;
   height: auto;
   pointer-events: none;
 }
@@ -955,4 +957,58 @@ canvas {
   width: auto;
   padding: 0 1em;
   font-size: calc(var(--u) * 1.1);
+}
+.squadPick {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.squadPick button {
+  padding: 6px 0;
+  gap: 6px;
+  flex-direction: column;
+  border: 1px solid var(--edge);
+  font-size: 0.86em;
+}
+.squadPick button[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: var(--gold);
+  background: #ffbf501c;
+}
+.squadPick .portrait {
+  width: 2.8em;
+  height: 2.8em;
+}
+.squadPick + p b {
+  color: var(--gold);
+  letter-spacing: 0.08em;
+}
+
+#art canvas {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+}
+
+#settings[data-icon] {
+  display: inline-flex;
+}
+#settings svg {
+  width: 1.4em;
+  height: 1.4em;
+}
+.squadPick .portrait {
+  overflow: hidden;
+}
+@media (max-height: 740px) {
+  .panel .rows > div {
+    padding: 0.35em 0;
+  }
+  .panel .rows .portrait {
+    width: 2.25em;
+    height: 2.25em;
+  }
+  .panel .squadPick + p {
+    margin: 0.6em 0;
+  }
 }

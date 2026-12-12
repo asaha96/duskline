@@ -83,6 +83,10 @@ export function createHost(nextCode, clock = () => performance.now()) {
       start(r)
       return
     }
+    if (!g && t === 'select' && Number.isInteger(h) && h >= 0 && h < 6) {
+      s.h = h
+      lobby(r)
+    }
     if (!g) return
     const p = g.ps.find((p) => p.id === s.id)
     if (t === 'pause' && r.solo && g.state === 'play') r.paused = !!msg.on
