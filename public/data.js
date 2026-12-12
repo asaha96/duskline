@@ -1,3 +1,4 @@
+export const DRAFT_MS = 8000
 export const heroes = [
   [
     'Rook',

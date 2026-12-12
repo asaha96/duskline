@@ -1,6 +1,16 @@
-import { heroes, keys, loot, items, fusions, districts, bosses } from './data.js'
+import { DRAFT_MS, heroes, keys, loot, items, fusions, districts, bosses } from './data.js'
 import { icon } from './icons.js'
 import { World } from './world.js'
+import { openShowcase } from './showcase.js'
+let gallery
+function closeGallery() {
+  gallery?.dispose()
+  gallery = null
+  if (location.hash.startsWith('#model-')) history.replaceState(null, '', location.pathname + location.search)
+}
+document.getElementById('gallery').onclick = () => {
+  gallery = openShowcase(h, closeGallery)
+}
 const offline = window.dusklineOffline
 const art = (i) => (offline ? offline.portraits[i] : '/art/' + i + '.png')
 const $ = (id) => document.getElementById(id),
@@ -132,6 +142,17 @@ $('sparks').innerHTML = Array.from(
     's"></i>',
 ).join('')
 select(0)
+function openModelLink() {
+  if (view !== 'menu' || modal) return
+  const match = /^#model-(\d+)$/.exec(location.hash)
+  const index = Number(match?.[1]) - 1
+  if (index >= 0 && index < 12) {
+    if (gallery) gallery.show(index)
+    else gallery = openShowcase(index, closeGallery)
+  } else if (gallery) closeGallery()
+}
+openModelLink()
+window.addEventListener('hashchange', openModelLink)
 function toggleSound() {
   muted = !muted
   localStorage.mute = muted
@@ -401,7 +422,9 @@ if (code && /^\d{4}$/.test(code)) {
   $('play').textContent = 'PLAY SOLO'
   history.replaceState(null, '', '/')
 }
+let pickEnd = 0
 function receive(m) {
+  if (m.state === 'draft') pickEnd = performance.now() + m.draftMs
   const old = game
   game = m
   if (!mine()) return
@@ -431,6 +454,10 @@ function receive(m) {
           !old?.ps.find((p) => p.id === me)?.items[pair[1]],
       )
       if (unlocked) $('banner').innerHTML += '<small>✦ ' + unlocked[2] + ' activated</small>'
+      if (mine().autoPick) {
+        $('banner').innerHTML += '<small>Auto-picked · ' + loot(mine().autoPick, h)[0] + '</small>'
+        lock()
+      }
       clearTimeout(bannerTimer)
       bannerTimer = setTimeout(() => ($('banner').textContent = ''), 1800)
       world.update(m, mine(), true)
@@ -460,8 +487,21 @@ function receive(m) {
       if (e.t === 'ring' && e.r > 6) sound(110, 0.32, 0.052, 25)
     }
   } else if (view === 'draft' && !mine().choice && modal !== 'waiting') {
-    panel('Relic secured', 'Waiting for your squad to choose…', 'waiting', false)
+    panel('Pick locked in', 'Waiting for your squad…' + countdown(), 'waiting', false)
   } else if (view !== 'draft' && old?.ps.length !== m.ps.length) summary()
+}
+function countdown() {
+  return '<div id="pickTimer"><div><span id="pickLabel"></span><strong id="seconds"></strong></div><div class="track"><div id="remaining"></div></div></div>'
+}
+function updateClock(t) {
+  if (!$('pickTimer')) return
+  const left = Math.max(0, Math.min(DRAFT_MS, pickEnd - t))
+  $('seconds').textContent = (Math.ceil(left / 100) / 10).toFixed(1) + 's'
+  $('remaining').style.transform = 'scaleX(' + left / DRAFT_MS + ')'
+  $('pickTimer').classList.toggle('urgent', left < 3000)
+  $('pickLabel').textContent = mine().choice
+    ? 'Auto-pick   /   ' + loot(mine().choice[0], h)[0]
+    : 'Next wave in'
 }
 function draft() {
   const p = mine(),
@@ -473,7 +513,9 @@ function draft() {
     game.wave +
     ' cleared</div><h2>Choose a ' +
     (special ? 'power' : 'relic') +
-    '</h2><div class="row">' +
+    '</h2>' +
+    countdown() +
+    '<div class="row">' +
     p.choice
       .map((k, j) => {
         let [name, desc, ic, cap = 1] = loot(k, h),
@@ -503,7 +545,7 @@ function draft() {
         )
       })
       .join('') +
-    '</div><p>Full health and cooldowns restored next wave.</p></div>'
+    '</div><p>Pick now to start sooner. Unclaimed upgrades default to the first card.</p></div>'
 }
 function summary() {
   let p = mine()
@@ -604,6 +646,12 @@ const mapping = {
 }
 function key(e, on) {
   if (e.repeat) return
+  if (gallery) {
+    if (on && e.code === 'Escape') closeGallery()
+    if (on && e.code === 'ArrowRight') gallery.next(1)
+    if (on && e.code === 'ArrowLeft') gallery.next(-1)
+    return
+  }
   if (on && e.code === 'Escape') {
     if (view === 'play') paused ? resume() : pause()
     else if (modal === 'lobby') menu()
@@ -669,6 +717,7 @@ window.onblur = () => {
 }
 function frame(t) {
   requestAnimationFrame(frame)
+  if (view === 'draft') updateClock(t)
   if (view !== 'play' || paused) return
   if (t - lastSend > 26) {
     sendInput()

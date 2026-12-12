@@ -1,6 +1,7 @@
 // The WebSocket host and offline edition use the same input, room and tick logic.
 import { Game, player, take } from './sim.js'
-export function createHost(nextCode) {
+import { DRAFT_MS } from './public/data.js'
+export function createHost(nextCode, clock = () => performance.now()) {
   let rooms = new Map(),
     seq = 0
 
@@ -26,6 +27,7 @@ export function createHost(nextCode) {
     else r.game.ps = r.game.ps.filter((p) => p.id !== s.id)
   }
   function start(r) {
+    r.deadline = 0
     r.game = new Game(r.users.map((s) => player(s.id, s.h)))
     r.users.forEach((u) => send(u, { t: 'begin', solo: r.solo, host: r.users[0].id }))
   }
@@ -84,7 +86,7 @@ export function createHost(nextCode) {
     if (!g) return
     const p = g.ps.find((p) => p.id === s.id)
     if (t === 'pause' && r.solo && g.state === 'play') r.paused = !!msg.on
-    if (t === 'pick' && g.state === 'draft' && p.choice?.includes(msg.key)) {
+    if (t === 'pick' && g.state === 'draft' && clock() < r.deadline && p.choice?.includes(msg.key)) {
       take(p, msg.key)
       p.choice = null
     }
@@ -101,11 +103,29 @@ export function createHost(nextCode) {
     for (let r of rooms.values()) {
       const g = r.game
       if (!g || r.paused) continue
-      if (g.state === 'draft' && g.ps.every((p) => !p.choice)) g.next()
+      if (g.state === 'draft') {
+        if (clock() >= r.deadline) {
+          for (const p of g.ps)
+            if (p.choice) {
+              p.autoPick = p.choice[0]
+              take(p, p.autoPick)
+              p.choice = null
+            }
+        }
+        if (g.ps.every((p) => !p.choice)) {
+          r.deadline = 0
+          g.next()
+        }
+      }
       g.step(1 / 60)
+      if (g.state === 'draft' && !r.deadline) {
+        r.deadline = clock() + DRAFT_MS
+        for (const p of g.ps) p.autoPick = null
+      }
       if (frame % (g.state === 'play' ? 2 : 8)) continue
-      let data = JSON.stringify({ t: 'state', ...g.snapshot() }, (k, v) =>
-        typeof v === 'number' ? Math.round(v * 1000) / 1000 : v,
+      let data = JSON.stringify(
+        { t: 'state', draftMs: Math.max(0, r.deadline - clock()), ...g.snapshot() },
+        (k, v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v),
       )
       for (let s of r.users) if (s.readyState === 1 && s.bufferedAmount < 131072) s.send(data)
     }

@@ -1,10 +1,10 @@
 {
   "name": "duskline",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Third-person rooftop co-op roguelike",
   "main": "server.js",
   "scripts": {
-    "test": "node test.js && node sessions-test.js",
+    "test": "node test.js && node sessions-test.js && node model-test.js",
     "start": "node server.js",
     "balance": "node balance.js",
     "network": "node network-test.js",

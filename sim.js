@@ -705,6 +705,7 @@ export class Game {
     let approach = d > (boss ? 11 : eye ? 14 : 1.4) ? 1 : eye || boss ? -0.3 : 0
     let dx = (p.x - m.x) / d,
       dz = (p.z - m.z) / d
+    m.yaw = Math.atan2(dx, dz)
     m.x += dx * v * approach * dt
     m.z += dz * v * approach * dt
     for (let a of this.ms)

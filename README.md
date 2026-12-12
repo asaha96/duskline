@@ -1,10 +1,18 @@
-# Duskline
+# Duskline v2
 
 **[Play solo in your browser](https://asaha96.github.io/duskline/)** · [Download solo for offline play](https://github.com/asaha96/duskline/releases/latest/download/Duskline-Solo.html) · [Download the co-op host](https://github.com/asaha96/duskline/releases/latest/download/Duskline.cjs)
 
 A third-person rooftop roguelike for one to four players. Pick one of six heroes, chain jumps and dashes through nine waves, and build around stackable relics. Beat the Last Conductor at Midnight Exchange to finish the run.
 
 ![Duskline's six-hero selection screen with Rook selected](docs/select.png)
+
+## Explore the cast
+
+Choose **3D Models** on the hero screen. Drag to rotate, scroll to zoom, and choose **Play action** to preview the animation. Use the left and right arrows to cycle through the cast. The gallery uses the same models as combat.
+
+[See Rook](https://asaha96.github.io/duskline/#model-1) · [See Kite](https://asaha96.github.io/duskline/#model-5) · [See the Cinder Imp](https://asaha96.github.io/duskline/#model-7) · [See the Last Conductor](https://asaha96.github.io/duskline/#model-12)
+
+![Kite in the 3D model gallery](docs/kite.png)
 
 ## Play solo
 
@@ -20,11 +28,11 @@ node Duskline.cjs
 
 1. Open [localhost on port 4173](http://localhost:4173), choose a hero and click **Co-op → Create room**.
 2. Copy the invite link. Friends on the same network open it in a browser, select a hero and click **Join**. Only the host needs Node. A four-digit room code also works if everyone is already on the same game server.
-3. The host clicks **Start run** once the squad is ready. Everyone picks a reward between waves. Leave the terminal open during play and press Control-C there to stop hosting.
+3. The host clicks **Start run** once the squad is ready. Everyone gets **eight seconds** to pick a reward between waves. The timer names the first card as the automatic pick. The next wave starts immediately if everyone chooses early. Leave the terminal open during play and press Control-C there to stop hosting.
 
 Use a trusted network that allows device-to-device traffic. If an invite points to the wrong adapter, use the host's reachable LAN address with the same port and room code. The browser-only solo edition runs entirely on your computer. Use the host download for multiplayer.
 
-![Third-person rooftop combat on Cinder Heights](docs/rooftop.png)
+![Four-player combat on Cinder Heights](docs/rooftop.png)
 
 ## Run from source
 
@@ -97,4 +105,4 @@ You draft five regular relics and three powers during a successful run. A regula
 
 [Research and developer sources](RESEARCH.md) · [Illustration credits and prompts](ART.md)
 
-The client uses Three.js. The server runs a fixed-step simulation and sends snapshots over WebSockets. The rooftop variants share a general layout, and bosses share a model family with increasingly complex attack patterns. The stakes, timings and builds are an initial tuning pass. The combat benchmark uses scripted players.
+The client uses Three.js. The server runs a fixed-step simulation and sends snapshots over WebSockets. Teammate positions and aim use a short interpolation buffer. Local aiming responds directly to mouse movement. The three districts share a rooftop layout and have distinct bosses. The stakes, timings and builds are an initial tuning pass. The combat benchmark uses scripted players.

@@ -1,4 +1,7 @@
 import * as T from './three.module.js'
+import { createHero } from './heroes.js'
+import { createEnemy } from './enemies.js'
+import { Playback, Track } from './motion.js'
 import { heroes, layout } from './data.js'
 const { sin, cos, PI, abs, min, max } = Math,
   TAU = PI * 2
@@ -75,6 +78,9 @@ function build(scene, d) {
   const key = new T.DirectionalLight(0xffdb94, 2.65)
   key.position.set(-28, 38, -12)
   scene.add(key)
+  const fill = new T.DirectionalLight(0xaacbff, 0.87)
+  fill.position.set(6, 3, 7)
+  scene.add(fill)
   const skyMat = new T.ShaderMaterial({
     depthWrite: false,
     side: T.BackSide,
@@ -200,153 +206,6 @@ function build(scene, d) {
   return { city, dome, blocks, pads }
 }
 const pick = (a, rand) => a[Math.floor(rand() * a.length)]
-function avatar(h) {
-  const g = new T.Group(),
-    c = [0xae1d14, 0x087e83, 0xd65219, 0x6736ac, 0xffba13, 0xa12139][h],
-    base = h === 2 ? c : ink
-  const m = (...args) => part(g, ...args)
-  let torso = m('hat', base, 0, 1.13, 0, 0.76, 0.84, 0.52, PI)
-  m('rod', 0x4d3029, 0, 0.88, 0, 0.73, 0.18, 0.56)
-  m('box', gold, 0, 0.88, 0.27, 0.15, 0.13, 0.08)
-  m('orb', h === 1 ? 0x613321 : black, 0, 1.81, 0, 0.55, 0.64, 0.55)
-  m('rod', h === 1 ? ivory : c, 0, 1.54, 0, 0.84, 0.22, 0.72)
-  let legs = []
-  for (let s of [-1, 1]) {
-    let leg = new T.Group()
-    g.add(leg)
-    leg.position.set(s * 0.19, 0.85, 0)
-    legs.push(leg)
-    part(leg, 'box', base, 0, -0.34, 0, 0.265, 0.69, 0.32)
-    part(leg, 'box', black, 0, -0.73, -0.04, 0.29, 0.24, 0.49)
-    m('orb', h === 1 || h === 2 ? c : 0x303744, s * 0.37, 1.39, 0, 0.39, 0.39, 0.45)
-    m('box', base, s * 0.425, 1.26, -0.24, 0.23, 0.25, 0.66, -0.32)
-    m('box', gold, s * 0.425, 1.18, -0.5, 0.26, 0.27, 0.19)
-    m('box', 0xffbd46, s * 0.1, 1.83, -0.255, 0.1, 0.046, 0.04, 0, 0, s * 0.16, true)
-  }
-  if (h === 0) {
-    m('rod', black, 0, 2, 0, 1.22, 0.058, 1.12, 0, 0, -0.08)
-    m('hat', ink, 0, 2.17, 0, 0.7, 0.35, 0.66, 0, 0, -0.08)
-    m('rod', 0x744232, 0, 2.07, 0, 0.72, 0.09, 0.67, 0, 0, -0.08)
-    m('box', gold, 0.27, 2.16, 0.21, 0.16, 0.24, 0.05, 0, 0.57, -0.2)
-    m('hat', ink, 0, 0.63, 0.12, 0.95, 0.73, 0.62, -0.23)
-    m('box', 0x613c22, 0, 1.21, 0.26, 0.14, 0.8, 0.061, 0, 0, -0.7)
-    for (let j = 0; j < 5; j++)
-      m('rod', gold, j * 0.085 - 0.22, 1.43 - 0.1 * j, 0.31, 0.064, 0.19, 0.064, 0, 0, 0.75)
-  }
-  if (h === 1 || h === 3) {
-    for (let j = 0; j < 10; j++)
-      m(
-        'orb',
-        h === 1 ? 0x241728 : 0xe1d9d3,
-        sin(j * 2.4) * 0.23,
-        (h === 1 ? 2.15 : 1.91) + sin(j) * 0.115,
-        0.12 + cos(j) * 0.14,
-        0.52,
-        0.48,
-        0.51,
-      )
-    if (h === 1)
-      for (let s of [-1, 1]) {
-        m('rod', gold, s * 0.2, 1.3, 0.37, 0.3, 0.72, 0.3)
-        m('cone', 0x4afff8, s * 0.2, 0.86, 0.37, 0.19, 0.45, 0.19, PI, 0, 0, true)
-      }
-    else m('hat', c, 0, 0.89, 0.24, 1.2, 1.34, 0.64, -0.23)
-  }
-  if (h === 2) {
-    m('hat', c, 0, 1.86, 0, 0.74, 0.63, 0.72)
-    m('orb', ink, 0, 2.18, 0, 0.78, 0.42, 0.78)
-    for (let s of [-1, 1]) {
-      m('box', c, s * 0.57, 1.37, -0.08, 0.51, 0.6, 0.74)
-      m('rod', ink, s * 0.36, 1.42, 0.36, 0.21, 1, 0.21)
-      m('rod', gold, s * 0.36, 1.8, 0.36, 0.25, 0.13, 0.25)
-    }
-  }
-  if (h === 4) {
-    m('orb', c, 0, 1.88, 0.06, 0.78, 0.81, 0.73)
-    m('box', ink, 0, 1.2, 0.32, 0.43, 0.54, 0.19)
-    m('gem', 0x67fcf1, 0, 1.2, 0.43, 0.28, 0.37, 0.12, 0, 0, 0, true)
-  }
-  if (h === 5) {
-    m('orb', black, 0, 2.2, 0.09, 0.35, 0.36, 0.36)
-    for (let s of [-1, 1]) m('cone', c, s * 0.23, 2, -0.07, 0.17, 0.54, 0.17, 0, 0, -s * 0.46)
-    m('box', 0xff4572, 0.42, 1.85, -0.72, 0.065, 1.95, 0.09, -0.4, 0, -0.2, true)
-  }
-  if (h !== 3 && h !== 5) {
-    m('box', black, 0.43, 1.32, -0.87, 0.22, 0.29, 0.91)
-    m('box', gold, 0.43, 1.43, -0.85, 0.23, 0.12, 0.8)
-  }
-  let tails = []
-  if (h !== 1 && h !== 2)
-    for (let j = 0; j < 2; j++) tails.push(m('box', c, -0.34, 1.42, 0.55, 0.23, 0.07, 1.46, 0.22, -0.62))
-  return { g, legs, tails }
-}
-function enemy(type, stage) {
-  let g = new T.Group(),
-    boss = type === 'boss',
-    big = type === 'brute',
-    eye = type === 'eye'
-  const m = (...args) => part(g, ...args),
-    red = 0xe1242d,
-    shell = boss ? 0x361e41 : big ? 0x76263b : 0x312136
-  m('orb', shell, 0, 0.1, 0, 1.62, 1.6, 1.36)
-  m('gem', black, 0, -0.41, 0, 1.42, 1.69, 1.1)
-  m('gem', boss ? gold : 0xc64a37, 0, 0.15, 0.5, 1.42, 1.33, 0.7)
-  m('gem', black, 0, 0.17, 0.69, 1.31, 0.73, 0.55)
-  m('orb', 0xff391a, 0, 0.19, 0.85, 0.72, 0.53, 0.34, 0, 0, 0, true)
-  m('gem', 0xffffa8, 0, 0.19, 1, 0.28, 0.4, 0.13, 0, 0, 0, true)
-  for (let s of [-1, 1]) {
-    m('cone', boss ? gold : red, s * 0.57, 0.82, 0, 0.42, 1.08, 0.42, 0, 0, -s * 0.42)
-    m('gem', shell, s * 0.87, -0.15, 0.08, big ? 0.86 : 0.49, big ? 1.61 : 1.12, 0.66, 0, 0, s * 0.34)
-    m('gem', 0xff4833, s * 0.97, -0.54, 0.14, 0.15, 0.54, 0.2, 0, 0, s * 0.34, true)
-  }
-  if (eye || boss) {
-    m('ring', boss ? 0xffb128 : 0xff4952, 0, 0.12, -0.46, 1.41, 1.41, 1, 0, 0, 0, true)
-    for (let j = 0; j < 10; j++)
-      m(
-        'gem',
-        gold,
-        sin(j * 0.628) * 1.4,
-        0.12 + cos(j * 0.628) * 1.4,
-        -0.45,
-        0.28,
-        0.56,
-        0.21,
-        0,
-        0,
-        -j * 0.628,
-      )
-  }
-  if (big) {
-    for (let j of [-1, 1]) {
-      m('box', 0x73313c, j * 0.91, 0.18, 0, 0.61, 0.89, 0.91, 0, 0, j * 0.19)
-      m('box', gold, j * 0.92, 0.32, 0, 0.64, 0.13, 0.94, 0, 0, j * 0.19)
-    }
-  }
-  if (boss) {
-    for (let j of [-1, 1]) {
-      for (let k = 0; k <= stage; k++) {
-        m(
-          'gem',
-          stage === 2 ? 0x771651 : 0x612440,
-          j * (1.25 + k * 0.29),
-          0.21 + k * 0.32,
-          -0.21,
-          0.6,
-          2.65,
-          0.43,
-          0,
-          0,
-          -j * (0.4 + k * 0.22),
-        )
-        m('gem', 0xffad38, j * (1.58 + k * 0.36), 0.95 + k * 0.32, -0.02, 0.12, 1, 0.1, 0, 0, -j * 0.55, true)
-      }
-    }
-    for (let j = -2; j <= 2; j++)
-      m('cone', gold, j * 0.24, 1.37 - Math.abs(j) * 0.12, 0, 0.36, 1.15, 0.5, 0, 0, -j * 0.24)
-  }
-  if (boss) g.shield = m('ring', 0x92ffff, 0, 0, 0, 1.94, 1.94, 1, 0, 0, 0, true)
-  return g
-}
 export class World {
   constructor() {
     this.renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
@@ -374,15 +233,18 @@ export class World {
       this.scene = new T.Scene()
       this.env = build(this.scene, d)
     }
+    if (this.units) for (const u of this.units.values()) u.dispose?.()
     if (this.dynamic) this.scene.remove(this.dynamic)
     this.dynamic = new T.Group()
     this.scene.add(this.dynamic)
     this.units = new Map()
+    this.playback = new Playback()
     this.labels.innerHTML = ''
     this.fx = []
   }
   update(game, p, reset = false) {
     if (reset) return
+    this.playback.sync(game.time)
     let live = new Set(),
       g = this.dynamic
     const add = (id, f) => {
@@ -405,13 +267,15 @@ export class World {
       let ally = a.h !== undefined,
         id = (ally ? 'p' : 'm') + a.id
       const u = add(id, () => {
-        let o = ally ? avatar(a.h) : { g: enemy(a.type, this.stage) }
+        let o = ally ? createHero(a.h) : createEnemy(a.type, this.stage)
         o.g.position.copy(xyz(a))
-        return { ...o, body: true }
+        return { ...o, body: true, track: new Track() }
       })
       u.data = a
       u.ally = ally
       u.target = xyz(a)
+      if (a !== p) u.track.push(game.time, a)
+      if (a === p && u.g.position.distanceToSquared(u.target) > 36) u.g.position.copy(u.target)
       if (ally && a.hp > 0 && (a.buff.dash || a.buff.train || a.buff.wind || a.sliding || a.rope)) {
         for (let j of [-1, 1]) {
           let v = xyz(a).add(vec(j * 0.3, a.sliding ? 0.36 : 1.2, 0))
@@ -433,9 +297,11 @@ export class World {
           (100 * a.hp) / a.max +
           '%"></i></div>'
       }
-      if (u.rope) g.remove(u.rope, u.anchor)
-      u.rope = null
-      if (a.rope) {
+      if (u.rope && !a.rope) {
+        g.remove(u.rope, u.anchor)
+        u.rope = null
+      }
+      if (a.rope && !u.rope) {
         u.rope = line(g, xyz(a).add(vec(0, 1.4, 0)), xyz(a.rope), 0.082, 0x68ffef)
         u.anchor = part(g, 'gem', 0x9affff, a.rope.x, a.rope.y, a.rope.z, 0.64, 1.5, 0.64, 0, 0, 0, true)
       }
@@ -447,7 +313,8 @@ export class World {
         part(g, 'gem', 0xffbd58, 0, 0, 0, 0.57, 1.22, 0.57, 0, 0, 0, true)
         return { g }
       })
-      u.g.position.copy(xyz(a))
+      u.track ??= new Track()
+      u.track.push(game.time, a)
     }
     for (let a of game.zones) {
       let u = add('z' + a.id, () => {
@@ -478,6 +345,7 @@ export class World {
     }
     for (let [id, u] of this.units)
       if (!live.has(id)) {
+        u.dispose?.()
         this.units.delete(id)
         g.remove(u.g)
         if (u.shadow) g.remove(u.shadow)
@@ -554,7 +422,16 @@ export class World {
     let cam = this.camera,
       f = cos(pitch),
       dir = vec(sin(yaw) * f, sin(pitch), -cos(yaw) * f)
-    for (let u of this.units.values()) if (u.target) u.g.position.lerp(u.target, 1 - Math.exp(-dt * 36))
+    const when = this.playback.advance(dt)
+    for (const u of this.units.values()) {
+      if (u === main) {
+        u.g.position.lerp(u.target, 1 - Math.exp(-dt * 42))
+        u.pose = { ...p, yaw, pitch }
+      } else if (u.track) {
+        u.pose = u.track.sample(when)
+        u.g.position.copy(u.pose)
+      }
+    }
     let focus = main.g.position.clone().add(vec(cos(yaw) * 0.8, 1.85, sin(yaw) * 0.8))
     cam.fov += (68 + min(10, max(0, Math.hypot(p.vx, p.vz) - 12) * 0.42) - cam.fov) * min(1, dt * 7)
     cam.updateProjectionMatrix()
@@ -573,41 +450,38 @@ export class World {
     for (let u of this.units.values()) {
       if (!u.body) continue
       let m = u.g,
-        a = u.data,
+        a = u.pose,
         v = m.position
       let r = a.r || 0.65
       u.shadow.position.set(v.x, this.ground(v) + 0.075, v.z)
       u.shadow.scale.set(r * 0.93, r * 0.69, 1)
       if (u.ally) {
-        let speed = Math.hypot(a.vx, a.vz)
-        m.rotation.y = a === p ? -yaw : -a.yaw
-        m.rotation.z = a.hp ? (a.rope ? 0.32 : 0) : 1.45
-        m.rotation.x = a.sliding ? -0.58 : a.ground ? 0 : -0.15
-        m.scale.y = a.sliding ? 0.64 : 1
-        u.legs.forEach(
-          (l, j) => (l.rotation.x = (j ? 1 : -1) * (a.ground ? sin(sec * 14) * min(1, speed * 0.075) : 0.51)),
-        )
-        u.tails.forEach((l, j) => {
-          l.rotation.x = 0.25 + 0.16 * sin(sec * 8 + j * 3) + j * 0.3
-          l.rotation.y = -0.7 + 0.13 * sin(sec * 5 + j) + min(0.6, speed * 0.028)
-        })
-        m.visible = a !== p || cam.position.distanceTo(focus) > 1.3
+        m.rotation.y = -a.yaw
+        m.visible = u !== main || cam.position.distanceTo(focus) > 1.3
+        u.animate(a, sec, dt)
+        if (u.rope) {
+          const start = u.hand.getWorldPosition(new T.Vector3())
+          const delta = u.anchor.position.clone().sub(start)
+          u.rope.position.copy(start).addScaledVector(delta, 0.5)
+          u.rope.scale.y = delta.length()
+          u.rope.quaternion.setFromUnitVectors(vec(0, 1, 0), delta.normalize())
+        }
       } else {
-        m.rotation.y = Math.atan2(p.x - v.x, p.z - v.z)
-        m.rotation.z = 0.08 * sin(sec * 4 + a.id)
+        m.rotation.y = a.yaw ?? Math.atan2(p.x - v.x, p.z - v.z)
         m.scale.setScalar(r)
-        if (m.shield) m.shield.visible = a.shield > 0
+        u.animate(a, sec, dt)
         let along = v.clone().sub(cam.position).dot(dir)
         m.visible = cam.position.distanceTo(v) > r * 1.45 && along > 1.7
         // Let the player see past enemies that get between the shoulder camera and the hero.
         const faded = along < 3.85
         if (faded !== u.faded) {
           u.faded = faded
-          for (let part of m.children) {
+          m.traverse((part) => {
+            if (!part.isMesh) return
             let original = (part.userData.solid ??= part.material)
             if (!faded) {
               part.material = original
-              continue
+              return
             }
             let k = 'fade' + original.id
             if (!materials.has(k)) {
@@ -618,10 +492,10 @@ export class World {
               materials.set(k, ghost)
             }
             part.material = materials.get(k)
-          }
+          })
         }
       }
-      if (u.el) this.project(u.el, v.clone().add(vec(0, u.ally ? 2.6 : r * 1.55, 0)), !u.ally)
+      if (u.el) this.project(u.el, v.clone().add(vec(0, u.ally ? 2.48 : r * 1.32, 0)), !u.ally)
     }
     this.fx = this.fx.filter((o) => {
       o.t += dt
