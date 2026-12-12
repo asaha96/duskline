@@ -535,17 +535,46 @@ export function createEnemy(type, stage) {
   g.traverse((o) => {
     if (o.name) b[o.name] = o
   })
-  let attack = 0,
-    prev = 0
+  let strike = 2,
+    hit = 2,
+    prev,
+    hp,
+    wind = 0,
+    force = 0,
+    side = 1
+  const ramp = T.MathUtils.smoothstep
   function animate(a, time, dt) {
     const t = time + (a.id || 0) * 1.373
-    if (a.cd > prev + 0.36) attack = 1
+    const melee = index === 0 || index === 2
+    const delay = index === 2 ? 0.9 : index === 0 ? 0.55 : 0
+    // A melee cast starts the floor warning. Follow through at the end of
+    // that warning. Ranged creatures throw immediately as their timer resets.
+    if (prev != null && a.cd > prev + 0.36) strike = 0
     prev = a.cd
-    attack *= Math.exp(-dt * 5.4)
-    let wind = Math.max(0, 1 - Math.abs(a.cd) / 0.45)
-    b.body.position.y = 0.045 * sin(t * 3) - attack * 0.088
-    b.body.rotation.set(-0.082 + 0.07 * sin(t * 2) + attack * 0.22, 0, 0.054 * cos(t * 2.14))
-    b.face.rotation.y = 0.118 * sin(t * 2.41)
+    strike += dt
+    const age = strike - delay
+    const attack = ramp(age, -0.084, 0.055) * (1 - ramp(age, 0.075, 0.46))
+    const prepare = melee
+      ? ramp(strike, 0, 0.32) * (1 - ramp(age, -0.175, -0.052))
+      : 1 - ramp(Math.abs(a.cd), 0, 0.45)
+    wind += (prepare - wind) * (1 - Math.exp(-dt * 26))
+    if (a.hp < hp) {
+      hit = 0
+      force = Math.min(1, 0.22 + (3 * (hp - a.hp)) / Math.max(1, a.max || hp)) * (index >= 3 ? 0.42 : 1)
+      side *= -1
+    }
+    hp = a.hp
+    hit += dt
+    const stagger = force * ramp(hit, 0, 0.054) * (1 - ramp(hit, 0.054, 0.34))
+    b.body.position.y = 0.045 * sin(t * 3) - attack * 0.088 + 0.14 * wind
+    b.body.position.z = (melee ? 0.27 : -0.09) * attack - 0.09 * wind - 0.095 * stagger
+    b.body.rotation.set(
+      -0.082 + 0.07 * sin(t * 2) + attack * 0.33 - wind * 0.14 - stagger * 0.26,
+      side * 0.104 * stagger,
+      0.054 * cos(t * 2.14) + side * 0.147 * stagger,
+    )
+    b.face.rotation.y = 0.118 * sin(t * 2.41) - side * 0.093 * stagger
+    b.face.rotation.x = stagger * 0.19 - 0.086 * wind
     if (b.shield) {
       b.shield.visible = a.shield > 0
       b.shield.scale.setScalar(1 + 0.036 * sin(t * 9))
@@ -557,12 +586,12 @@ export function createEnemy(type, stage) {
         fin = b['wing' + s],
         orbit = b['orbit' + s]
       if (arm) {
-        arm.rotation.x = 0.18 * sin(t * 3 + s) + 0.83 * attack - 0.54 * wind
+        arm.rotation.x = 0.18 * sin(t * 3 + s) + 1.03 * attack - 0.71 * wind - stagger * 0.21
         arm.rotation.z = s * (0.147 + 0.113 * sin(t * 3 + s) + 0.83 * wind)
       }
       if (fin) {
         fin.rotation.y = s * (0.27 + (index === 0 ? 0.62 * sin(t * 12) : 0.25 * cos(t * 3)))
-        fin.rotation.z = s * (0.119 * sin(3 * t) + attack * 0.27)
+        fin.rotation.z = s * (0.119 * sin(3 * t) + attack * 0.27 + stagger * 0.17)
       }
       if (orbit) orbit.rotation.set(0.43 * sin(t * 1.36), s * 0.59 * cos(t * 1.31), s * t * 1.13)
       if (index === 4) for (let j = 0; j < 3; j++) b['veil' + s + j].rotation.x = 0.24 * sin(t * 4 + j + s)

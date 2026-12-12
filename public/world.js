@@ -1,9 +1,11 @@
+import { atmosphere, warning } from './atmosphere.js'
+import { bossRig, drops } from './campaign.js'
 import { wake } from './wake.js'
 import { firmament, gardens } from './horizon.js'
 import * as T from './three.module.js'
 import { createHero } from './heroes.js'
 import { createEnemy } from './enemies.js'
-import { Playback, Track } from './motion.js'
+import { LocalMotion, Playback, Track } from './motion.js'
 import { heroes, layout } from './data.js'
 const { sin, cos, PI, abs, min, max } = Math,
   TAU = PI * 2
@@ -82,16 +84,16 @@ function batch(g) {
 function build(scene, d) {
   let seed = 82 + d,
     rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  const sky = [0xffb568, 0xe38080, 0x8684bb][d],
-    haze = [0xf2b285, 0xc58495, 0x716896][d]
+  const sky = [0xffb568, 0x7edce6, 0xe38080, 0xf95a32, 0x8684bb][d],
+    haze = [0xf2b285, 0x83cdde, 0xc58495, 0xa24737, 0x716896][d]
   scene.background = new T.Color(sky)
   scene.fog = new T.FogExp2(haze, 0.0084)
-  scene.add(new T.HemisphereLight([0xffede1, 0xffdfed, 0xb1c3ff][d], 0xb799a6, 1.75))
+  scene.add(new T.HemisphereLight([0xffede1, 0xccfff9, 0xffdfed, 0xffd1ab, 0xb1c3ff][d], 0xb799a6, 1.75))
   const key = new T.DirectionalLight(0xffdb94, 2.65)
-  key.position.set(28, 42, -22)
+  key.position.set(48, 82, -49)
   key.castShadow = true
   key.shadow.mapSize.set(1536, 1536)
-  Object.assign(key.shadow.camera, { near: 1, far: 130, left: -44, right: 44, top: 44, bottom: -44 })
+  Object.assign(key.shadow.camera, { near: 1, far: 205, left: -79, right: 79, top: 79, bottom: -79 })
   key.shadow.camera.updateProjectionMatrix()
   key.shadow.normalBias = 0.038
   key.shadow.bias = -0.00036
@@ -106,11 +108,11 @@ function build(scene, d) {
   scene.add(city)
   const box = (...args) => part(city, 'box', ...args)
   // Suspended city wards with lamp galleries, vanes and luminous lift shafts.
-  const lamp = [0xffb141, 0xff7786, 0x7be6ff][d]
-  for (let i = 0; i < 9; i++) {
+  const lamp = [0xffb141, 0x5dfce1, 0xff7786, 0xff6b16, 0x7be6ff][d]
+  for (let i = 0; i < (d === 1 || d === 3 ? 0 : 9); i++) {
     const a = (i * TAU) / 9 + 0.074,
-      x = 92 * sin(a),
-      z = -92 * cos(a),
+      x = 119 * sin(a),
+      z = -119 * cos(a),
       y = 19 + rand() * 12
     const column = (type, col, x, y, z, w, height, lit = false) =>
       part(city, type, col, x, y, z, w, height, w, 0, 0, 0, lit)
@@ -162,7 +164,7 @@ function build(scene, d) {
   }
   for (let j = 0; j < 112; j++) {
     let a = j * 2.4,
-      rad = 57 + rand() * 82,
+      rad = 106 + rand() * 79,
       x = sin(a) * rad,
       z = cos(a) * rad,
       w = 6 + rand() * 11
@@ -170,6 +172,23 @@ function build(scene, d) {
       c = pick([0x334153, 0x3c3746, 0x333141, 0x24334b, 0x433b49], rand)
     if (j % 5 === 0) h *= 0.47
     if (abs((a % TAU) - 2.71) < 0.22) h *= 0.29
+    if (d === 3) {
+      const height = 30 + rand() * 77
+      part(city, 'cone', c, x, height / 2 - 22, z, w * 5, height, w * 5)
+      if (j % 4 === 0)
+        part(city, 'cone', lamp, x, height * 0.89 - 22, z, w * 1.23, height * 0.24, w * 1.23, 0, 0, 0, true)
+      continue
+    }
+    if (d === 1) {
+      if (j % 3 === 0) {
+        part(city, 'rod', ink, x, h * 0.5 - 18, z, w * 0.45, h + 36, w * 0.45)
+        part(city, 'rod', lamp, x, h + 0.3, z, w * 0.51, 0.85, w * 0.51, 0, 0, 0, true)
+        box(gold, x, h + 4, z, 1, 8, 1)
+        box(ink, x, h + 7, z, 25, 0.75, 1, 0, a)
+        line(city, vec(x, h + 12, z), vec(x + 12 * cos(a), h + 7, z - 12 * sin(a)), 0.21, ink)
+      }
+      continue
+    }
     box(c, x, h / 2 - 25, z, w, h + 50, w)
     if (j % 3 !== 1) {
       for (const side of [-1, 1]) {
@@ -196,34 +215,42 @@ function build(scene, d) {
         if (rand() < 0.48) box(rand() < 0.3 ? 0xffc278 : 0x192838, px, y, pz, 0.8, 1.65, 0.8)
     }
   }
+  if (d === 1) box(0x0d728a, 0, -7, 0, 450, 0.2, 450)
+  if (d === 3) box(0xfc5119, 0, -12, 0, 450, 0.2, 450, 0, 0, 0, true)
+  if (d === 4)
+    for (let i = 0; i < 3; i++) {
+      const halo = ring(city, i === 0 ? 0xffc659 : lamp, 0, 43, -105, 34 + i * 6)
+      halo.rotation.x = 0.13
+      halo.rotation.y = 0.13 * i
+    }
   for (let j = 0; j < 4; j++) {
     let a = (j * PI) / 2,
       k = cos(a),
       s = sin(a),
-      v = (i, y) => vec(i * k - 39 * s, y, i * s + 39 * k)
-    for (let i = -36; i <= 36; i += 12) {
+      v = (i, y) => vec(i * k - 59 * s, y, i * s + 59 * k)
+    for (let i = -56; i <= 56; i += 14) {
       let p = v(i, 0)
       box(ink, p.x, 1.3, p.z, 1.5, 2.6, 1.5)
       box(gold, p.x, 2.63, p.z, 1.7, 0.18, 1.7)
       part(city, 'gem', 0xffcd74, p.x, 3.25, p.z, 0.78, 1.3, 0.78, 0, 0, 0, true)
-      if (i % 36 === 0) {
+      if (i % 56 === 0) {
         box(ink, p.x, 7, p.z, 0.38, 15, 0.38)
         box(ink, p.x, 14, p.z, 3, 1, 1.5, 0, -a)
-        if (i < 36)
+        if (i < 56)
           for (let l = 0; l < 16; l++)
             line(
               city,
-              v(i + l * 2.25, 14 - sin((l * PI) / 16) * 4),
-              v(i + (l + 1) * 2.25, 14 - sin(((l + 1) * PI) / 16) * 4),
+              v(i + l * 3.5, 14 - sin((l * PI) / 16) * 4),
+              v(i + (l + 1) * 3.5, 14 - sin(((l + 1) * PI) / 16) * 4),
               0.1,
               black,
               false,
             )
       }
     }
-    for (let y of [0.4, 1]) line(city, v(-37, y), v(37, y), 0.18, ink, false)
+    for (let y of [0.4, 1]) line(city, v(-57, y), v(57, y), 0.18, ink, false)
   }
-  const tile = [0x374961, 0x514857, 0x30375e][d]
+  const tile = [0x374961, 0x224754, 0x514857, 0x57322b, 0x30375e][d]
   for (const c of [tile, tile + 0x040403, tile - 0x030303]) {
     const floor = material(c, true)
     floor.roughness = 0.42
@@ -248,25 +275,25 @@ function build(scene, d) {
         )
     }
   }
-  box(ink, 0, -1.2, 0, 78, 2, 78)
-  for (let x = -36; x <= 36; x += 4)
-    for (let z = -36; z <= 36; z += 4) {
+  box(ink, 0, -1.2, 0, 118, 2, 118)
+  for (let x = -56; x <= 56; x += 4)
+    for (let z = -56; z <= 56; z += 4) {
       box(pick([tile, tile, tile, tile + 0x040403, tile - 0x030303], rand), x, -0.16, z, 3.965, 0.32, 3.965)
     }
-  for (let r of [4, 4.35, 10, 10.35, 35, 35.2]) ring(city, 0xb88951, 0, 0.028, 0, r)
+  for (let r of [4, 4.35, 10, 10.35, 54, 54.35]) ring(city, 0xb88951, 0, 0.028, 0, r)
   for (let j = 0; j < 32; j++) {
     let a = (j * TAU) / 32
     box(gold, sin(a) * 9.2, 0.026, cos(a) * 9.2, 0.24, 0.03, j % 4 ? 0.8 : 2.3, 0, a)
   }
   for (let k of [-1, 1])
-    for (let v of [4.5, 4.86, 34, 34.3]) {
-      box(gold, k * v, 0.03, 0, 0.105, 0.04, 76)
-      box(gold, 0, 0.032, k * v, 76, 0.035, 0.105)
+    for (let v of [4.5, 4.86, 54, 54.3]) {
+      box(gold, k * v, 0.03, 0, 0.105, 0.04, 115)
+      box(gold, 0, 0.047, k * v, 115, 0.035, 0.105)
     }
   const { blocks, pads } = layout(d)
   for (let [x, z] of pads) {
-    part(city, 'rod', ink, x, 0.06, z, 4.1, 0.18, 4.1)
-    for (let r of [1, 1.36, 1.84]) ring(city, 0x5effe8, x, 0.16, z, r)
+    part(city, 'rod', ink, x, 0.06, z, 5.6, 0.18, 5.6)
+    for (let r of [1, 1.85, 2.61]) ring(city, 0x5effe8, x, 0.16, z, r)
     for (let i of [-1, 1]) box(0x62ffed, x + i * 0.32, 0.18, z, 0.85, 0.05, 0.2, 0, -i * 0.65, 0, true)
   }
   for (let [x, z, w, l, h] of blocks) {
@@ -295,15 +322,15 @@ function build(scene, d) {
   for (let j = 0; j < 4; j++) {
     const a = (j * PI) / 2
     for (const k of [-1, 1]) {
-      const x = k * 36 * cos(a) - 36 * sin(a),
-        z = k * 36 * sin(a) + 36 * cos(a)
+      const x = k * 56 * cos(a) - 56 * sin(a),
+        z = k * 56 * sin(a) + 56 * cos(a)
       box(gold, x, 0.045, z, 1.8, 0.09, 1.8)
     }
     for (let k = -3; k <= 3; k++) {
-      const x = k * 11.2 * cos(a) - 37.22 * sin(a),
-        z = k * 11.2 * sin(a) + 37.22 * cos(a)
-      box(ink, x, 0.128, z, 9.6, 0.27, 1.86, 0, -a)
-      box(lamp, x, 0.198, z, 9.63, 0.046, 1.88, 0, -a, 0, true)
+      const x = k * 16.3 * cos(a) - 58.22 * sin(a),
+        z = k * 16.3 * sin(a) + 58.22 * cos(a)
+      box(ink, x, 0.128, z, 14, 0.27, 1.86, 0, -a)
+      box(lamp, x, 0.294, z, 14.1, 0.046, 1.88, 0, -a, 0, true)
     }
   }
   batch(city)
@@ -317,7 +344,7 @@ export class World {
     this.renderer.shadowMap.type = T.PCFShadowMap
     this.canvas = this.renderer.domElement
     document.body.prepend(this.canvas)
-    this.camera = new T.PerspectiveCamera(68, 1, 0.07, 700)
+    this.camera = new T.PerspectiveCamera(68, 1, 0.18, 610)
     const resize = () => {
       this.renderer.setPixelRatio(min(1.5, window.devicePixelRatio))
       this.renderer.setSize(innerWidth, innerHeight)
@@ -342,6 +369,8 @@ export class World {
       this.scene = new T.Scene()
       this.env = build(this.scene, d)
     }
+    this.weather?.dispose()
+    this.weather = null
     if (this.units) for (const u of this.units.values()) u.dispose?.()
     if (this.dynamic) this.scene.remove(this.dynamic)
     this.dynamic = new T.Group()
@@ -354,6 +383,7 @@ export class World {
   update(game, p, reset = false) {
     if (reset) return
     this.playback.sync(game.time)
+    this.weather ??= atmosphere(this.dynamic, game.mission.weather)
     let live = new Set(),
       g = this.dynamic
     const add = (id, f) => {
@@ -366,7 +396,7 @@ export class World {
           u.shadow = part(g, 'circle', 0x222030, 0, 0.04, 0, 1, 0.63, 1, -PI / 2, 0, 0, true)
           u.shadow.material = shade
           u.g.traverse((o) => {
-            if (o.isMesh && !o.material.isMeshBasicMaterial) o.castShadow = true
+            if (o.isMesh && !o.material.isMeshBasicMaterial && !o.material.transparent) o.castShadow = true
           })
           if (id !== 'p' + p.id) {
             u.el = document.createElement('span')
@@ -380,7 +410,7 @@ export class World {
       let ally = a.h !== undefined,
         id = (ally ? 'p' : 'm') + a.id
       const u = add(id, () => {
-        let o = ally ? createHero(a.h) : createEnemy(a.type, this.stage)
+        let o = ally ? createHero(a.h) : createEnemy(a.type, bossRig[this.stage])
         o.g.position.copy(xyz(a))
         const trail = ally ? wake(g, heroes[a.h].color) : null
         return {
@@ -394,15 +424,41 @@ export class World {
           },
         }
       })
+      if (!ally && (a.elite || a.type === 'boss') && !u.marker) {
+        u.marker = part(
+          u.g,
+          'gem',
+          a.elite ? 0xffb732 : 0xffe89c,
+          0,
+          a.elite ? 1.67 : 0.57,
+          a.elite ? 0 : 0.88,
+          0.33,
+          0.47,
+          0.33,
+          0,
+          0,
+          0,
+          true,
+        )
+      }
       u.data = a
       u.ally = ally
       u.target = xyz(a)
-      if (a !== p) u.track.push(game.time, a)
+      if (a === p) {
+        u.local ??= new LocalMotion()
+        u.local.push(game.time, a)
+      } else u.track.push(game.time, a)
       if (a === p && u.g.position.distanceToSquared(u.target) > 36) u.g.position.copy(u.target)
       if (u.el) {
         u.el.className = ally ? 'ally' : 'enemy'
         u.el.innerHTML =
-          (ally ? (a.hp ? heroes[a.h].name : 'REVIVE ' + Math.round(a.revive * 50) + '%') : '') +
+          (ally
+            ? a.hp
+              ? heroes[a.h].name
+              : 'REVIVE ' + Math.round(a.revive * 50) + '%'
+            : a.elite
+              ? 'ELITE'
+              : '') +
           '<div class="bar"><i style="width:' +
           (100 * a.hp) / a.max +
           '%"></i></div>'
@@ -415,6 +471,42 @@ export class World {
         u.rope = line(g, xyz(a).add(vec(0, 1.4, 0)), xyz(a.rope), 0.082, 0x68ffef)
         u.anchor = part(g, 'gem', 0x9affff, a.rope.x, a.rope.y, a.rope.z, 0.64, 1.5, 0.64, 0, 0, 0, true)
       }
+    }
+    for (const a of [...game.drops, ...game.mission.beacons]) {
+      const beacon = !a.kind,
+        c = beacon ? 0xffcf62 : drops[a.kind][1]
+      const u = add((beacon ? 'signal' : 'loot') + a.id, () => {
+        const g = new T.Group()
+        ring(g, c, 0, 0, 0, beacon ? 4 : 1.15)
+        part(
+          g,
+          'gem',
+          c,
+          0,
+          beacon ? 3 : 1,
+          0,
+          beacon ? 1.7 : 0.73,
+          beacon ? 2.7 : 1.05,
+          beacon ? 1.7 : 0.73,
+          0,
+          0,
+          0,
+          true,
+        )
+        if (beacon) part(g, 'rod', c, 0, 10, 0, 0.19, 20, 0.19, 0, 0, 0, true)
+        else if (a.kind === 'heal')
+          for (const r of [0, PI / 2]) part(g, 'box', ivory, 0, 1, 0, 0.12, 0.89, 0.86, 0, 0, r, true)
+        if (beacon) {
+          const el = document.createElement('span')
+          el.className = 'signal'
+          this.labels.append(el)
+          return { g, el, beacon }
+        }
+        return { g }
+      })
+      u.g.position.set(a.x, Math.max(a.y, game.mission.water) + 0.14, a.z)
+      u.g.rotation.y = game.time * 2.35
+      u.g.children[1].position.y = (beacon ? 3 : 1) + 0.19 * sin(game.time * 4)
     }
     for (let a of game.bullets) {
       let u = add('b' + a.id, () => {
@@ -446,9 +538,12 @@ export class World {
             0,
             true,
           )
-        return { g, pulse: ring(g, a.c, 0, 0.025, 0, 1) }
+        const disc = ['danger', 'acid', 'storm', 'nova'].includes(a.kind) ? warning(g, a.c) : null
+        if (disc) g.children.at(-1).scale.setScalar(a.r)
+        return { g, disc, dispose: () => disc?.dispose(), pulse: ring(g, a.c, 0, 0.025, 0, 1) }
       })
-      u.g.position.set(a.x, max(this.ground(a) + 0.1, a.y + 0.1), a.z)
+      u.g.position.set(a.x, max(this.ground(a) + 0.14, game.mission.water + 0.18, a.y + 0.1), a.z)
+      if (u.disc) u.disc.uniforms.fill.value = 1 - a.ttl / a.max
       let r = a.r * (1 - a.ttl / a.max)
       u.pulse.scale.set(r, r, 1)
       if (a.kind === 'well') u.g.rotation.y += 0.1
@@ -473,7 +568,30 @@ export class World {
       c = e.c,
       g = this.dynamic
     const fx = (m, life, fn) => this.fx.push({ m, life, t: 0, fn })
+    if (e.t === 'burst') {
+      const flash = ring(g, c, e.x, e.y + 0.14, e.z, e.r)
+      fx(flash, 0.47, (t) => {
+        flash.scale.setScalar(e.r * (1 + 0.57 * t))
+        flash.position.y = e.y + 0.14 + Math.sin(t * PI) * 1.6
+      })
+      for (let j = 0; j < 12; j++) {
+        const angle = (j * TAU) / 12
+        const bolt = part(g, 'cone', j % 3 ? c : ivory, e.x, e.y, e.z, 0.32, 1, 0.32, 0, angle, 0, true)
+        fx(bolt, 0.38, (t) => {
+          const h = (1 - t) ** 2 * (j % 3 ? 4 : 9)
+          bolt.scale.set(0.38 * (1 - t), h, 0.38 * (1 - t))
+          bolt.position.set(e.x + sin(angle) * t * e.r, e.y + h * 0.5, e.z + cos(angle) * t * e.r)
+        })
+      }
+    }
     if (e.t === 'beam' || e.t === 'shot') {
+      const shooter = e.t === 'shot' ? this.units.get('p' + e.id) : null
+      if (shooter?.lead) {
+        const left = (e.r === 4 || e.r === 3) && shooter.data.casts?.[0] % 2
+        const origin = (left ? shooter.hand : shooter.lead).getWorldPosition(new T.Vector3())
+        if (origin.distanceToSquared(a) < 5) a.copy(origin)
+      }
+      if (e.t === 'shot' && e.r === 5) return
       let m = line(g, a, xyz(e.b), e.t === 'beam' ? 0.16 : 0.074, c)
       fx(m, 0.13, (t) => (m.scale.x = m.scale.z = (1 - t) * (e.t === 'beam' ? 0.18 : 0.074)))
     }
@@ -485,10 +603,14 @@ export class World {
         m.scale.set(s, s, 1)
       })
     }
-    if (e.t === 'hit' && id === e.id) {
+    if ((e.t === 'hit' || e.t === 'critical') && id === e.id) {
       let el = document.createElement('span')
       el.className = 'number'
-      el.textContent = e.n
+      el.textContent = e.t === 'critical' ? 'WEAK POINT' : e.n
+      if (e.t === 'critical') {
+        el.style.color = '#fbce64'
+        a.y += 1.05
+      }
       if (e.n >= 80) el.style.color = '#ffd35e'
       this.labels.append(el)
       let v = a.clone().add(vec(Math.random() * 1.2 - 0.6, e.r, 0))
@@ -508,7 +630,7 @@ export class World {
       }
     }
   }
-  project(el, v, arrows = false) {
+  project(el, v, arrows = false, label = '') {
     let q = v.clone().project(this.camera)
     let off = q.z > 1 || abs(q.x) > 1 || abs(q.y) > 1
     if (off && arrows) {
@@ -518,6 +640,7 @@ export class World {
       el.style.top = 50 + 35 * sin(angle) + '%'
       el.innerHTML = '<b class="arrow" style="display:block;transform:rotate(' + angle + 'rad)">➤</b>'
     } else if (!off) {
+      if (label && el.textContent !== label) el.textContent = label
       el.style.left = (q.x + 1) * 50 + '%'
       el.style.top = (1 - q.y) * 50 + '%'
     }
@@ -535,7 +658,7 @@ export class World {
     const when = this.playback.advance(dt)
     for (const u of this.units.values()) {
       if (u === main) {
-        u.g.position.lerp(u.target, 1 - Math.exp(-dt * 42))
+        u.local.advance(u.g.position, dt)
         u.pose = { ...p, yaw, pitch }
       } else if (u.track) {
         u.pose = u.track.sample(when)
@@ -560,10 +683,16 @@ export class World {
     cam.lookAt(focus.clone().add(dir))
     cam.rotateZ(-this.bank * 0.043)
     cam.updateMatrixWorld()
+    this.weather?.draw(sec, game.mission, p, dt)
     this.env.dome.material.uniforms.time.value = sec
     this.env.leaves.material.uniforms.time.value = sec
     this.env.dome.position.copy(cam.position)
     for (let u of this.units.values()) {
+      if (u.beacon) {
+        const v = u.g.position
+        const distance = Math.round(Math.hypot(v.x - p.x, v.z - p.z))
+        this.project(u.el, v.clone().add(vec(0, 4.9, 0)), true, '◆ ' + distance + ' m')
+      }
       if (!u.body) continue
       let m = u.g,
         a = u.pose,
@@ -584,7 +713,10 @@ export class World {
           u.rope.quaternion.setFromUnitVectors(vec(0, 1, 0), delta.normalize())
         }
       } else {
-        m.rotation.y = a.yaw ?? Math.atan2(p.x - v.x, p.z - v.z)
+        const facing = a.yaw ?? Math.atan2(p.x - v.x, p.z - v.z)
+        u.heading ??= facing
+        u.heading += Math.atan2(sin(facing - u.heading), cos(facing - u.heading)) * (1 - Math.exp(-dt * 17))
+        m.rotation.y = u.heading
         m.scale.setScalar(r)
         u.animate(a, sec, dt)
         let along = v.clone().sub(cam.position).dot(dir)

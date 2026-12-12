@@ -1,3 +1,4 @@
+import { strideContact } from './inertia.js'
 import { eyePaint } from './portrait.js'
 import { performanceLayer } from './choreography.js'
 import * as T from './three.module.js'
@@ -538,6 +539,10 @@ export function createHero(h) {
     impact = 0,
     direction = 1,
     cadence = 1,
+    pace = 0,
+    lean = 0,
+    vertical = 0,
+    lastSpeed = 0,
     turn = 0,
     phase = 0,
     run = 0,
@@ -560,22 +565,26 @@ export function createHero(h) {
     fall = Math.max(0, -a.vy || 0)
     landed += dt
     const landing = impact * (landed / 0.082) * Math.exp(1 - landed / 0.082)
-    run = smooth(run, a.ground && !a.sliding ? Math.min(1, speed / 7) : 0)
+    pace = smooth(pace, speed, 19)
+    lean = smooth(lean, T.MathUtils.clamp((pace - lastSpeed) / Math.max(0.001, dt * 49), -1, 1), 10)
+    lastSpeed = pace
+    vertical = smooth(vertical, T.MathUtils.clamp((a.vy || 0) / 15, -1, 1), 16)
+    run = smooth(run, a.ground && !a.sliding ? Math.min(1, pace / 6.5) : 0, 16)
     air = smooth(air, a.ground ? 0 : 1)
     pull = smooth(pull, a.rope ? 1 : 0)
     slide = smooth(slide, a.sliding ? 1 : 0)
-    down = smooth(down, a.hp > 0 ? 0 : 1)
+    down = smooth(down, a.hp > 0 ? 0 : 1, a.hp > 0 ? 10 : 3.85)
     aim = smooth(aim, display ? 0 : 1)
     side = smooth(side, (a.vx * cos(a.yaw) + a.vz * sin(a.yaw)) / Math.max(1, speed))
     stride = smooth(stride, (a.vx * sin(a.yaw) - a.vz * cos(a.yaw)) / Math.max(1, speed))
     if (Math.abs(stride) > 0.39) direction = Math.sign(stride)
     cadence = smooth(cadence, direction, 16)
-    phase = (phase + dt * Math.min(2.54, speed * 0.228) * cadence + 1) % 1
+    phase = (phase + dt * Math.min(2.6, pace * 0.228) * cadence + 1) % 1
     const y = capture(t, phase, run)
     const blink = 1 - 0.97 * Math.exp(-Math.pow((((t + h * 0.53) % 3.71) - 1.82) * 22, 2))
     // Gaze leads the slow head turn. Most of the movement happens between fixations.
-    const glance = Math.tanh(5 * sin(t * 1.21 + h))
-    gaze.x = smooth(gaze.x, stand * (0.0011 * glance - 0.0014) + side * 0.0012, 28)
+    const glance = Math.tanh(8 * (sin(t * 1.21 + h) + 0.37 * cos(t * 3.15)))
+    gaze.x = smooth(gaze.x, stand * (0.00105 * glance - 0.00065) + side * 0.0012, 28)
     gaze.y = smooth(gaze.y, 0.00042 * cos(t * 2.17) + 0.0017 * (a.pitch || 0), 24)
     b.lashes.morphTargetInfluences[0] = 1 - blink
     for (const s of sides) {
@@ -585,7 +594,12 @@ export function createHero(h) {
     }
     turn = smooth(turn, Math.atan2(side * direction, Math.abs(stride) + 0.24) * run * 0.83, 10)
     b.Pelvis.position.y = y - 0.49 * slide - 0.46 * down - 0.056 * landing
+    strideContact(b, phase, run * (1 - slide) * (1 - down), pace, g.scale.y)
     b.Pelvis.rotateY(-turn)
+    b.Spine.rotateX(-0.19 * lean - (0.08 * run * pace) / Math.max(10, pace))
+    b.Head.rotateX(0.133 * lean)
+    b.Spine2.rotateY(-0.18 * side * air)
+    b.Head.rotateY(0.16 * side * air)
     b.Spine.rotateY(turn * 0.52)
     b.Spine2.rotateY(turn * 0.48)
     b.Spine.rotateX(-0.42 * down + 0.28 * slide - 0.19 * landing)
@@ -608,12 +622,18 @@ export function createHero(h) {
       layer(leg, special, 0.38 + 0.4 * air * s + slide * (s === 1 ? 0.96 : -0.45) + down * 0.28, 0, s * 0.102)
       layer(knee, special, -0.75 - air * 0.24 * s + slide * (s === 1 ? 0.56 : -1.13) - down * 0.95, 0, 0)
       layer(b[name + 'Foot'], special, -0.41 * air, 0, 0)
+      const flight = air * (1 - pull) * (1 - down)
+      leg.rotateX(flight * (s * (0.25 + 0.27 * vertical) - 0.13))
+      knee.rotateX(flight * (-0.32 - 0.28 * vertical + 0.21 * s))
+      arm.rotateZ(flight * s * (0.85 - 0.52 * vertical))
+      arm.rotateX(flight * (s * 0.65 - 0.4))
+      b[name + 'Foot'].rotateX(flight * (0.18 - 0.24 * vertical))
       leg.rotateZ(side * run * 0.235 * cos(phase * 2 * P) * s)
       knee.rotateX(-landing * 0.46)
       leg.rotateX(landing * 0.23)
       const raised = s === 1 ? 1 : [2, 3, 4].includes(h) ? 0.77 : 0
       const hook = s === -1 ? pull : 0
-      const weight = aim * raised * (0.59 - 0.54 * run) + hook
+      const weight = aim * raised * (0.59 - 0.54 * run) * (1 - 0.61 * air) + hook
       layer(arm, weight, 0.91 + (a.pitch || 0) * 0.74 + hook * 1.4, -s * 0.13, s * (0.114 + 0.21 * hook))
       layer(elbow, weight, 0.31, -s * 0.11, -s * 0.08)
       if (stand > 0.001) {
@@ -634,11 +654,24 @@ export function createHero(h) {
         ribbons[s](t, speed, stand)
       }
     }
+    if (down > 0.001) {
+      const sag = down * down
+      b.Spine.rotateZ(-0.27 * sag)
+      b.Spine2.rotateX(-0.48 * sag)
+      b.Head.rotateX(-0.36 * sag)
+      layer(b.RThigh, down, 1.26, 0.16, 0.32)
+      layer(b.RCalf, down, -1.49, 0, 0)
+      layer(b.LThigh, down, -0.19, 0.17, -0.35)
+      layer(b.LCalf, down, -1.62, 0, 0)
+      layer(b.RUpperArm, down, 0.66, -0.15, 0.31)
+      layer(b.LUpperArm, down, 0.21, 0.12, -0.38)
+    }
     actions.animate(a, t, dt, layer, { side, run, air, landing, speed, pull, down, stand, slide })
   }
   return {
     g,
     hand: b.LHand,
+    lead: b.RHand,
     animate,
     dispose() {
       eyes.dispose()

@@ -296,7 +296,7 @@ h1 {
   display: block;
 }
 .kit .skill:hover .pop,
-.kit .skill:focus .pop {
+.kit .skill:focus-visible .pop {
   display: block;
 }
 footer {
@@ -1121,5 +1121,360 @@ canvas {
   .moves span,
   .moves b {
     display: none;
+  }
+}
+
+#studio .viewModes {
+  width: min(28vw, 310px);
+}
+#studio .moves {
+  width: min(28vw, 310px);
+}
+#studio .viewModes button {
+  font-size: clamp(11px, 1.08vw, 17px);
+  letter-spacing: 0.045em;
+  padding: 0 0.22em;
+}
+#studio .viewModes button[hidden] {
+  display: none;
+}
+#studio .viewModes #demo {
+  flex: 0.74;
+}
+@media (max-aspect-ratio: 4/5) {
+  #studio .viewModes,
+  #studio .moves {
+    width: 90vw;
+  }
+}
+#opening,
+.ending {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #101322;
+  isolation: isolate;
+}
+#opening {
+  z-index: 27;
+  text-align: center;
+}
+.vista,
+.screenShade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.screenShade {
+  background:
+    radial-gradient(ellipse at center, transparent 39%, #080a19a3),
+    linear-gradient(#0d102350, transparent 52%, #10132200 65%, #080e1cef);
+}
+.marque,
+.ticket,
+.curtain,
+.endButtons {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
+  text-align: center;
+}
+.marque {
+  top: 9%;
+  animation: arrive 1.25s cubic-bezier(0.2, 0.62, 0.2, 1) both;
+}
+.sunmark svg {
+  color: #ffd078;
+  width: min(7vw, 9vh);
+  filter: drop-shadow(0 0 22px #ff9839a3);
+}
+.letter,
+.ticket p,
+.edition,
+#moveLabel {
+  font: clamp(12px, 1.14vw, 20px) Cond;
+  letter-spacing: 0.32em;
+  color: #ffd485;
+  text-transform: uppercase;
+}
+.marque .letter {
+  display: flex;
+  align-items: center;
+  gap: 1.4em;
+  justify-content: center;
+  margin: 1.75vh 0;
+}
+.marque .letter:before,
+.marque .letter:after {
+  content: '';
+  width: 5em;
+  height: 1px;
+  background: #ffc359;
+}
+.wordmark {
+  font: min(16.7vw, 27vh)/1.14 Anton;
+  letter-spacing: -0.015em;
+  color: var(--ivory);
+  text-shadow:
+    0 0.029em #b3532d,
+    0 0.065em #27182a,
+    0 9px 50px #4b1b2288;
+}
+.ticket {
+  bottom: 6%;
+  animation: arrive 0.84s 0.28s ease both;
+}
+.ticket .gold {
+  width: max(244px, 21vw);
+  font-size: clamp(16px, 1.4vw, 26px);
+  margin: auto;
+  height: 3.25em;
+}
+.ticket p,
+.edition {
+  margin: 1.9vh 0 0;
+  color: #eed5b3;
+  letter-spacing: 0.18em;
+  font-size: clamp(11px, 0.92vw, 18px);
+}
+.edition {
+  position: absolute;
+  left: 3vw;
+  bottom: 4vh;
+  color: #c2ac9a;
+}
+#introSound {
+  position: absolute;
+  top: 4vh;
+  right: 3vw;
+  font-size: 0.84em;
+}
+.nightTrain {
+  animation: transit 16s linear infinite;
+}
+.wisps {
+  animation: vapor 36s linear infinite alternate;
+}
+@keyframes transit {
+  from {
+    transform: translateX(-845px);
+  }
+  to {
+    transform: translateX(1630px);
+  }
+}
+@keyframes vapor {
+  to {
+    transform: translateX(289px);
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(1.2em) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+#crossfade {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(#ce733d, #1e1933 72%);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 24;
+}
+#overlay.ending {
+  background: #101322;
+  animation: reveal 0.86s ease both;
+  backdrop-filter: none;
+}
+.ending .screenShade {
+  background: linear-gradient(#090e1fde, #151426a8, #070b19f0);
+}
+.curtain {
+  top: 9vh;
+  animation: arrive 1.5s ease both;
+  color: #ffebca;
+  white-space: normal;
+  width: 95vw;
+  text-shadow: 0 3px 14px #12121e;
+}
+.curtain h2 {
+  font: clamp(52px, 8vw, 15vh)/1.24 Anton;
+  text-transform: uppercase;
+  margin: 2vh 0;
+}
+.curtain p {
+  font-size: clamp(14px, 1.38vw, 2.5vh);
+}
+.castList {
+  animation: arrive 1.5s 0.68s ease both;
+  line-height: 1.6;
+  margin: 3vh auto;
+  font: 2.4vh Cond;
+}
+.castList .letter {
+  margin: 1.8vh 0;
+}
+.castList strong {
+  margin-right: 0.6em;
+  color: #ffe4a7;
+}
+.castList span:after {
+  content: '';
+  display: block;
+  height: 0.4vh;
+}
+.endButtons {
+  bottom: 5%;
+  display: flex;
+  gap: 14px;
+}
+.kit .skill.previewing .pop {
+  display: none;
+}
+.kit .skill {
+  cursor: pointer;
+}
+.kit .skill label {
+  pointer-events: none;
+}
+.kit .previewing > div:first-child {
+  border-color: #ffc65b;
+  box-shadow: 0 0 21px #ffbb6059;
+}
+#moveLabel {
+  font-size: clamp(11px, 0.92vw, 16px);
+  margin-top: 1em;
+  letter-spacing: 0.15em;
+}
+#banner {
+  width: 66vw;
+  pointer-events: none;
+}
+#banner small {
+  line-height: 1.7;
+}
+#banner:not(:empty) {
+  animation: station 2.3s ease both;
+}
+@keyframes station {
+  0% {
+    opacity: 0;
+    translate: 0 0.3em;
+  }
+  18%,
+  78% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 -0.25em;
+  }
+}
+#radio {
+  opacity: 0;
+  bottom: 28%;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 57vw;
+  color: #fff2cc;
+  font: clamp(13px, 1.22vw, 21px)/1.4 system-ui;
+  text-transform: none;
+  text-align: center;
+  padding: 0.47em 1.75em;
+  background: linear-gradient(90deg, transparent, #101322d9 6% 94%, transparent);
+  pointer-events: none;
+}
+#labels .signal,
+#labels .signal .arrow {
+  color: #ffdb71;
+  text-shadow:
+    0 1px 3px #241629,
+    0 0 6px black;
+  font-weight: bold;
+}
+.route {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.46em;
+  margin-bottom: 1em;
+}
+.route i {
+  width: 0.46em;
+  height: 0.46em;
+  border: 1px solid #ffe2a5;
+  border-radius: 100%;
+}
+.route i:nth-child(5n) {
+  border-radius: 0;
+  transform: rotate(45deg);
+  width: 0.64em;
+  height: 0.64em;
+}
+.route .lit {
+  background: #ffbc52;
+  border-color: #ffbc52;
+}
+.route .next {
+  background: white;
+  box-shadow: 0 0 0.54em 0.14em #ffbd5b;
+}
+@media (max-height: 665px) {
+  .route {
+    display: none;
+  }
+}
+#wave .weather {
+  color: #ffe18e;
+}
+.draft,
+.panel {
+  animation: arrive 0.25s ease both;
+}
+.dispatch {
+  color: #ffebc9;
+  margin: 0.55em auto;
+  font-size: 1.08em;
+}
+@media (max-width: 750px) {
+  .edition {
+    display: none;
+  }
+  .marque {
+    top: 20%;
+  }
+  .marque .letter {
+    font-size: 10px;
+  }
+  .castList {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nightTrain,
+  .wisps,
+  .marque,
+  .ticket,
+  .curtain,
+  .castList {
+    animation: none;
   }
 }

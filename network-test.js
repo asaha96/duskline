@@ -73,14 +73,28 @@ function connect(i) {
       done = true
       assert.equal(m.state, 'won')
       assert(fifth)
-      assert(m.ps.every((q) => q.damage > 0 && Object.values(q.items).reduce((a, b) => a + b, 0) === 8))
-      console.log('Four clients won, eight picks each, fifth player rejected.')
+      assert(m.ps.every((q) => q.damage > 0 && Object.values(q.items).reduce((a, b) => a + b, 0) === 24))
+      console.log('Four clients won, 24 picks each, fifth player rejected.')
       for (let c of cs) c.close()
       return
     }
     const targets = m.ms.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))
-    const a = targets.find((m) => !(m.shield > 0)) || targets[0]
-    if (!a) return
+    const target = m.mission.beacons[i % m.mission.beacons.length]
+    if (target) {
+      send(s, 'input', {
+        w: true,
+        jump: true,
+        fire: true,
+        yaw: Math.atan2(target.x - p.x, p.z - target.z),
+        pitch: -0.06,
+      })
+      return
+    }
+    const a = targets.find((m) => m.elite) || targets.find((m) => !(m.shield > 0)) || targets[0]
+    if (!a) {
+      send(s, 'input', { jump: true, d: true, yaw: m.time, pitch: 0 })
+      return
+    }
     let dx = a.x - p.x,
       dz = a.z - p.z,
       d = Math.hypot(dx, dz)

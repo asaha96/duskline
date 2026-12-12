@@ -4,8 +4,52 @@ const { PI, sin, cos, abs, pow, sqrt } = Math
 const dark = 0x101423,
   gold = 0xdb9f50,
   carbon = 0x20283b
-const material = new T.MeshStandardMaterial({ roughness: 0.56, side: T.DoubleSide, vertexColors: true })
+// Seed a sheet of fine fibers. Each grows along its own curl and terminates
+// independently. Mipmaps keep the silhouette stable beyond portrait range.
+function strandMap() {
+  const w = 256,
+    h = 512,
+    pixels = new Uint8Array(w * h * 4)
+  let state = 9709
+  const random = () => (state = (state * 16807) % 2147483647) / 2147483647
+  for (let i = 0; i < 178; i++) {
+    const x0 = (random() + random() - 1) * 0.424,
+      phi = random() * 6.28
+    const loose = i < 22
+    const curl = (loose ? 0.058 : 0.008) * (0.2 + random()),
+      drift = (random() - 0.5) * (loose ? 0.27 : 0.06)
+    const tip = 1 - 0.39 * random() ** 2
+    const width = (loose ? 0.52 : 1.04) + random() * 0.72
+    const shade = 46 + 200 * random()
+    for (let y = 0; y < tip * h; y++) {
+      const t = y / h
+      const x = w * (0.5 + x0 + drift * t + curl * sin(8 * t + phi) + 0.008 * cos(t * 17 + phi))
+      for (let j = Math.max(0, Math.floor(x - 2)); j <= Math.min(w - 1, x + 2); j++) {
+        const k = (y * w + j) * 4
+        const a = Math.max(0, 1 - Math.abs(j - x) / width) * Math.min(1, (tip - t) * 20)
+        pixels[k] = pixels[k] * (1 - a) + shade * a
+        pixels[k + 1] = pixels[k + 1] * (1 - a) + a * (126 + 116 * cos(phi))
+        pixels[k + 2] = pixels[k + 2] * (1 - a) + a * (130 + 110 * sin(16 * t + phi))
+        pixels[k + 3] = pixels[k + 3] * (1 - a) + a * 255
+      }
+    }
+  }
+  const tex = new T.DataTexture(pixels, w, h)
+  tex.minFilter = T.LinearMipmapLinearFilter
+  tex.magFilter = T.LinearFilter
+  tex.generateMipmaps = tex.needsUpdate = true
+  tex.anisotropy = 4
+  return tex
+}
+const fibers = strandMap()
+const material = new T.MeshStandardMaterial({
+  roughness: 0.93,
+  side: T.DoubleSide,
+  vertexColors: true,
+  alphaToCoverage: true,
+})
 material.onBeforeCompile = (shader) => {
+  shader.uniforms.fibers = { value: fibers }
   shader.vertexShader =
     'varying vec2 fiber; varying vec3 strand; attribute vec3 flow;\n' +
     shader.vertexShader.replace(
@@ -13,23 +57,37 @@ material.onBeforeCompile = (shader) => {
       '#include <begin_vertex>\nfiber=uv;strand=normalMatrix*flow;',
     )
   shader.fragmentShader =
-    'varying vec2 fiber; varying vec3 strand;\n' +
-    shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `
-   float x=fiber.x+sin(13.*fiber.y)*.004;
-   float stripe=sin(302.*x)+sin(188.*x+3.*fiber.y)+sin(69.*x);
-   float fade=1.-smoothstep(.005,.04,fwidth(x));
-   float along=dot(normalize(strand),normalize(normalize(vViewPosition)+vec3(.28,.69,.59)));
-   float shine=pow(max(0.,1.-along*along),22.);
-   float rim=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);
-   outgoingLight*=.81+.087*stripe*fade;
-   outgoingLight+=vec3(.93,.79,.75)*(.05+.012*stripe*fade)*shine+.048*rim;
+    'uniform sampler2D fibers; varying vec2 fiber; varying vec3 strand;\n' +
+    shader.fragmentShader
+      .replace(
+        '#include <color_fragment>',
+        `
+   #include <color_fragment>
+   vec4 strands=texture2D(fibers,fiber);
+   float cut=fiber.x<0.?1.:strands.a;
+   if(cut<.24)discard;
+   diffuseColor.a=smoothstep(.22,.71,cut);
+   float variation=strands.r/max(.18,strands.a);
+   diffuseColor.rgb*=fiber.x<0.?.76:.39+variation*1.02;
+ `,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
+   vec3 t=normalize(strand);
+   vec3 view=normalize(vViewPosition);
+   vec3 halfLight=normalize(view+vec3(.58,.77,.38));
+   float theta=dot(t,halfLight)+.085*(strands.g-.5);
+   float primary=exp(-64.*(theta-.095)*(theta-.095));
+   float secondary=exp(-18.*(theta+.19)*(theta+.19));
+   float back=pow(1.-abs(dot(t,normalize(view+vec3(-.61,.48,-.7)))),5.);
+   vec3 pigment=diffuseColor.rgb;
+   float occlusion=smoothstep(0.,.24,fiber.y);
+   outgoingLight=mix(outgoingLight,pigment*.58,.38);
+   outgoingLight+=(.09*primary*vec3(1.,.9,.78)+.24*secondary*sqrt(pigment)+.13*back*vec3(1.,.64,.37))*(.32+strands.b)*occlusion;
    #include <opaque_fragment>`,
-    )
+      )
 }
-// Elliptical tapered locks follow parallel-transport frames. Root vertices are fixed.
-// Three relative shapes describe lateral swing, drag, and a delayed traveling wave.
 function groom(h, scalp) {
   const positions = [],
     colors = [],
@@ -39,49 +97,73 @@ function groom(h, scalp) {
     swing = [],
     drag = [],
     ripple = []
-  const rootColor = new T.Color([0x281919, 0x170f1b, 0x22171a, 0x615a80, 0x331f16, 0x1d101e][h])
-  const tips = new T.Color([0x60372b, 0x533032, 0x321e20, 0xe9edff, 0x9b6029, 0xb72a48][h])
+  const rootColor = new T.Color([0x281919, 0x170f1b, 0x22171a, 0x655766, 0x331f16, 0x1d101e][h])
+  const tips = new T.Color([0x60372b, 0x533032, 0x321e20, 0xfff3ea, 0x9b6029, 0xb72a48][h])
   let seed = 7825 + h
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   function lock(path, radius, dye = 1, motion = 1, round = 0.62) {
-    const curve = new T.CatmullRomCurve3(path.map(([x, y, z]) => new T.Vector3(x, y, z)))
-    const rows = (path.length - 1) * (radius > 0.006 ? 6 : 4),
-      n = radius < 0.005 ? 4 : 7,
-      start = positions.length / 3
+    const controls = path.map(([x, y, z]) => new T.Vector3(x, y, z))
+    // Round the guide bends before sampling the surface. Keep tight coils
+    // intact and preserve the planted root and end of each strand.
+    let guide = controls
+    if (h !== 2 && path.length > 4) {
+      guide = [controls[0]]
+      for (let j = 1; j < controls.length; j++) {
+        const start = controls[j - 1],
+          end = controls[j]
+        guide.push(start.clone().lerp(end, 0.23), start.clone().lerp(end, 0.77))
+      }
+      guide.push(controls.at(-1))
+    }
+    const curve = new T.CatmullRomCurve3(guide)
+    const rows = (path.length - 1) * (h === 2 ? 3 : radius > 0.006 ? 6 : 4)
     const frame = curve.computeFrenetFrames(rows, false),
       points = curve.getSpacedPoints(rows)
     const offset = rand() * 2 * PI
-    for (let i = 0; i <= rows; i++) {
-      const t = i / rows,
-        p = points[i],
-        size =
-          radius *
-          (0.015 + 0.985 * pow(1 - t, 0.61)) *
-          (0.75 + 0.47 * sin(t * PI)) *
-          Math.min(1, 0.1 + t * 12)
-      const bend = motion * t * t
-      const tone = rootColor.clone().lerp(tips, Math.min(1, dye * (0.22 + 0.85 * sin(t * 1.9))))
-      for (let j = 0; j <= n; j++) {
-        const a = (j * 2 * PI) / n
-        const v = p
-          .clone()
-          .addScaledVector(frame.normals[i], size * cos(a))
-          .addScaledVector(frame.binormals[i], round * size * sin(a))
-        positions.push(v.x, v.y, v.z)
-        flow.push(...frame.tangents[i].toArray())
-        const k = 0.88 + 0.14 * sin(offset * 27) + 0.09 * cos(a + offset)
-        colors.push(tone.r * k, tone.g * k, tone.b * k)
-        uv.push(j / n + offset, t)
-        swing.push(bend * 0.087, bend * 0.008 * sin(offset), bend * 0.01 * cos(offset))
-        drag.push(0.016 * bend * Math.sign(p.x), 0.125 * bend, 0.205 * bend)
-        ripple.push(
-          0.022 * bend * sin(offset + t * 4),
-          0.016 * bend * cos(offset),
-          0.027 * bend * sin(offset * 0.5 + t * 4),
-        )
-        if (i < rows && j < n) {
-          const v = start + i * (n + 1) + j
-          index.push(v, v + 1, v + n + 1, v + n + 1, v + 1, v + n + 2)
+    // Two concave sheets cross each guide. Tangents carry the highlights
+    // across the whole lock instead of lighting each side as a solid tube.
+    const fine = radius < 0.0035
+    const sheets = fine ? 1 : 2
+    for (let sheet = 0; sheet < sheets; sheet++) {
+      const start = positions.length / 3,
+        segments = fine ? 1 : 2
+      const a = offset + sheet * PI * 0.5
+      const phase = rand() * 6.28
+      for (let i = 0; i <= rows; i++) {
+        const t = i / rows,
+          p = points[i]
+        const size =
+          radius * (fine ? 1.46 : 2.46) * (0.38 + 0.62 * pow(1 - t, 0.48)) * (0.64 + 0.52 * sin(t * PI))
+        const bend = motion * t * t * (0.91 + 0.16 * sin(phase))
+        const tone = rootColor.clone().lerp(tips, Math.min(1, dye * (0.09 + 0.88 * sin(t * 1.76))))
+        const angle = a + 0.32 * sin(phase + 5 * t)
+        for (let j = 0; j <= segments; j++) {
+          const f = j / segments,
+            across = (2 * f - 1) * size
+          const depth = size * ((1 - (2 * f - 1) ** 2) * 0.31 + 0.118 * sin(phase + 7 * t))
+          const v = p
+            .clone()
+            .addScaledVector(frame.normals[i], across * cos(angle) - depth * sin(angle))
+            .addScaledVector(
+              frame.binormals[i],
+              (across * sin(angle) + depth * cos(angle)) * (0.65 + 0.35 * round),
+            )
+          positions.push(v.x, v.y, v.z)
+          flow.push(...frame.tangents[i].toArray())
+          const k = (0.69 + 0.32 * sin(offset * 29) + 0.11 * cos(phase)) * (0.53 + 0.47 * Math.min(1, t * 5))
+          colors.push(tone.r * k, tone.g * k, tone.b * k)
+          uv.push(sheet ? 1 - f : f, t)
+          swing.push(bend * 0.082, bend * 0.008 * sin(offset), bend * 0.012 * cos(offset))
+          drag.push(0.014 * bend * Math.sign(p.x), 0.117 * bend, 0.186 * bend)
+          ripple.push(
+            0.027 * bend * sin(phase + t * 5),
+            0.017 * bend * cos(offset),
+            0.032 * bend * sin(offset * 0.5 + t * 5),
+          )
+          if (i < rows && j < segments) {
+            const q = start + i * (segments + 1) + j
+            index.push(q, q + 1, q + segments + 1, q + segments + 1, q + 1, q + segments + 2)
+          }
         }
       }
     }
@@ -154,25 +236,25 @@ function groom(h, scalp) {
         count = long ? 38 : 18
       for (let j = 0; j < count; j++) {
         const f = j / count,
-          side = s * (0.086 + 0.022 * rand()),
+          side = s * (0.086 + 0.024 * rand()),
           part = h === 3 ? -0.027 : h === 5 ? 0.018 : 0
         const wave = rand() * 6.28
         const length = long ? 0.28 + rand() * 0.115 : fringe ? 0.14 + 0.057 * rand() : h === 0 ? 0.085 : 0.064
-        const front = 0.17 * f - 0.079
+        const front = 0.17 * f - 0.062
         const puff = (h === 3 ? 0.025 : 0.002) * sin(PI * f)
         const path = [
           [part, 0.159 + 0.024 * f, -0.054 + 0.126 * f],
-          [part * 0.58 + s * 0.043, 0.182 + 0.016 * sin(PI * f) + puff, front - 0.01],
-          [side * 0.92, 0.15 + puff, front - 0.002],
+          [part * 0.58 + s * 0.043, 0.183 + 0.03 * sin(PI * f) + puff, front - 0.01],
+          [side * 0.85, 0.158 + puff, front - 0.002],
           [side, 0.103, front + 0.019],
         ]
         if (long) {
           path.push(
-            [side * 1.04, 0.033, front + 0.046],
-            [side * 1.13, -0.035, 0.042 + front + 0.025 * sin(wave)],
+            [side * (1.02 + 0.135 * sin(wave)), 0.033, front + 0.043 + 0.016 * cos(wave)],
+            [side * (1.16 + 0.156 * cos(wave)), -0.035, 0.042 + front + 0.025 * sin(wave)],
             [side * 1.31, -0.105, front + 0.12 + 0.022 * cos(wave)],
             [side * 1.21, -0.158, front + 0.174],
-            [side * (1.45 + 0.18 * cos(wave)), 0.09 - length, front + 0.208],
+            [side * (1.45 + 0.18 * cos(wave)), 0.062 - length + 0.038 * sin(wave), front + 0.208],
           )
         } else
           path.push([side * 0.95, 0.071, 0.008 + 0.089 * f], [side * 0.87, 0.061 - length, 0.023 + 0.098 * f])
@@ -232,80 +314,67 @@ function groom(h, scalp) {
     }
   }
   if (h === 3 || h === 4 || h === 5) {
-    for (let j = 0; j < 29; j++) {
-      const side = h === 5 ? 1 : -1,
-        f = j / 29,
-        o = (rand() - 0.5) * 0.006
-      const end = h === 3 ? 0.019 : 0.05
-      lock(
-        [
-          [side * 0.037, 0.14, -0.058],
-          [side * 0.016, 0.156 + f * 0.018, -0.082],
-          [side * 0.028, 0.122 + f * 0.056, -0.099 + o],
-          [side * 0.074, 0.107 + f * 0.047, -0.068 + o],
-          [side * 0.087, 0.062 + f * 0.04, -0.048],
-          [side * (0.082 + 0.017 * f), end + f * 0.028, -0.046],
-        ],
-        0.004 + rand() * 0.005,
-        0.74 + 0.3 * rand(),
-        0.034,
-      )
-    }
-    for (let j = 0; j < 22; j++) {
-      const f = j / 22,
-        s = h === 5 ? -1 : 1
-      lock(
-        [
-          [s * -0.035, 0.155, -0.066],
-          [s * (-0.007 + f * 0.015), 0.171 + 0.035 * f, -0.086],
-          [s * 0.036, 0.116 + 0.085 * f, -0.101 + 0.031 * f],
-          [s * 0.075, 0.088 + 0.087 * f, -0.074],
-          [s * 0.1, 0.08 + 0.057 * f, -0.017],
-          [s * 0.095, 0.024 + 0.062 * f, 0.006],
-        ],
-        0.005 + 0.004 * rand(),
-        0.58 + 0.47 * rand(),
-        0.08,
-      )
-    }
-  }
-  // A fitted underlayer closes the hairline between swept locks.
-  if (h === 3 || h === 4 || h === 5) {
-    const s = h === 5 ? -1 : 1
-    for (let i = 0; i < 44; i++) {
-      const u = i / 44,
-        a = rand() * 0.003
-      const part = s * (-0.018 + 0.016 * u)
-      lock(
-        [
-          [part, 0.118 + 0.02 * u, -0.078],
-          [part, 0.132 + 0.033 * u, -0.099 - a],
-          [s * 0.01, 0.138 + 0.043 * u, -0.106 - a],
-          [s * 0.053, 0.125 + 0.058 * u, -0.095 + 0.018 * u],
-          [s * 0.079, 0.093 + 0.059 * u, -0.068],
-          [s * 0.094, 0.061 + 0.064 * u, -0.038],
-        ],
-        0.002 + rand() * 0.003,
-        0.48 + u * 0.53,
-        0.04,
-      )
-    }
-    // Fine, loosely swept wisps break the outline of the part and the hairline.
-    for (let j = 0; j < 24; j++) {
-      const r = rand(),
-        side = j % 2 ? s : -s
-      lock(
-        [
-          [side * 0.015, 0.15, -0.071],
-          [side * (0.023 + r * 0.019), 0.176 + 0.022 * r, -0.095],
-          [side * 0.078, 0.123 + 0.076 * r, -0.077],
-          [side * 0.091, 0.088 + 0.042 * r, -0.048],
-          [side * 0.092, 0.031 + 0.088 * r, -0.033],
-        ],
-        0.00067 + rand() * 0.00067,
-        0.97,
-        0.092,
-      )
+    // A sweeping part, rooted inside the forehead with staggered fine hair
+    // at the temples. The left and right sides have different growth lengths.
+    const part = h === 5 ? 0.031 : h === 3 ? -0.026 : -0.035
+    for (const s of [-1, 1]) {
+      const heavy = s * part < 0
+      for (let j = 0; j < 23; j++) {
+        const u = rand()
+        lock(
+          [
+            [part * 0.58, 0.119 + 0.012 * u, -0.078],
+            [part * 0.6 + s * 0.012, 0.144 + 0.014 * u, -0.101],
+            [part * 0.6 + s * 0.05, 0.15 + 0.034 * u, -0.092],
+            [s * 0.084, 0.116 + 0.048 * u, -0.062],
+            [s * 0.093, 0.044 + 0.07 * u, -0.02],
+          ],
+          0.0028 + rand() * 0.003,
+          0.43 + 0.32 * u,
+          0.12,
+        )
+      }
+      for (let j = 0; j < 64; j++) {
+        const u = j / 64,
+          loose = j % 6 === 0
+        const z = rand() * 0.006
+        const f = rand() * 0.014
+        const crest = (heavy ? 0.029 : 0.014) * sin(PI * u) + 0.008 * rand()
+        const end =
+          h === 3 ? -0.104 + rand() * 0.139 : h === 5 ? -0.044 + rand() * 0.118 : 0.052 + 0.028 * rand()
+        const path = [
+          [part + s * (rand() - 0.5) * 0.011, 0.113 + 0.058 * u, -0.066 + 0.064 * u],
+          [part + s * 0.004, 0.144 + 0.05 * u, -0.097 + 0.059 * u + z],
+          [part + s * (heavy ? 0.042 : 0.017), 0.153 + 0.046 * u + crest, -0.099 + 0.033 * u + z],
+          [s * (heavy ? 0.058 : 0.062), 0.112 + 0.053 * u + crest + f, -0.094 + 0.04 * u + z],
+          [s * (0.087 + 0.009 * u), 0.089 + 0.041 * u, -0.052 + 0.057 * u],
+          [s * (0.089 + f), 0.064 + 0.02 * u, -0.024 + 0.067 * u],
+          [s * (0.092 + 0.01 * cos(u * 9)), end + 0.026, -0.017 + 0.117 * u],
+          [s * (0.086 + f), end, 0.001 + 0.116 * u],
+        ]
+        if (loose) {
+          path[2][1] += 0.014
+          path[3][1] -= 0.009
+          path[3][2] -= 0.008
+        }
+        lock(path, loose ? 0.0013 : 0.005 + rand() * 0.006, 0.64 + rand() * 0.51, h === 3 ? 0.29 : 0.085)
+      }
+      for (let j = 0; j < 33; j++) {
+        const t = rand()
+        lock(
+          [
+            [part, 0.139, -0.082],
+            [part + s * 0.025, 0.166 + 0.046 * t, -0.098],
+            [s * 0.058, 0.13 + 0.045 * t, -0.1],
+            [s * 0.082, 0.1 + 0.016 * t, -0.073],
+            [s * (0.078 + 0.025 * t), 0.045, -0.046],
+            [s * (0.088 + 0.019 * t), 0.008 - 0.068 * t, -0.042 - 0.024 * t],
+          ],
+          0.00066 + rand() * 0.0012,
+          0.91,
+          0.21,
+        )
+      }
     }
   }
   const start = positions.length / 3,
@@ -319,15 +388,15 @@ function groom(h, scalp) {
           fr = Math.max(0, -cos(a))
         const edge =
           0.003 +
-          0.133 * fr ** 1.3 +
+          0.155 * fr ** 1.3 +
           0.053 * sin(a) ** 2 +
-          (0.005 * cos(a * 11) + 0.002 * cos(a * 23)) * fr ** 4
+          (0.002 * cos(a * 11) + 0.001 * cos(a * 23)) * fr ** 4
         const angle = (1 - f) * Math.acos((edge - 0.086) / 0.125)
         const k = sin(angle)
         positions.push(k * sin(a) * 0.097, 0.086 + 0.125 * cos(angle), 0.011 + k * cos(a) * 0.126)
         flow.push(-sin(a) * cos(angle), k, -cos(a) * cos(angle))
         colors.push(...rootColor.clone().lerp(tips, 0.22).toArray())
-        uv.push(i / 9, f)
+        uv.push(-1, f)
         swing.push(0, 0, 0)
         drag.push(0, 0, 0)
         ripple.push(0, 0, 0)

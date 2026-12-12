@@ -1,3 +1,4 @@
+import { combatDemo } from './public/combat-demo.js'
 // Exercise the browser models under Node without a GPU or a DOM.
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
@@ -75,6 +76,19 @@ for (let i = 0; i < 12; i++) {
     m.animate(state, 1.82 - i * 0.53, 1 / 60)
     assert(m.g.getObjectByName('lashes').morphTargetInfluences[0] > 0.93)
     assert.equal(twin.g.getObjectByName('lashes').morphTargetInfluences[0], 0)
+    const preview = { casts: [0, 0, 0, 0, 0], hp: 100, buff: {} }
+    for (const hz of [30, 60, 120]) {
+      for (let j = 1; j <= 4.6 * hz; j++) {
+        const before = joints.map((joint) => joint.quaternion.clone())
+        combatDemo(i, j / hz, (j - 1) / hz, preview)
+        twin.animate(preview, j / hz, 1 / hz)
+        joints.forEach((joint, k) => {
+          assert(Math.abs(joint.quaternion.length() - 1) < 1e-5)
+          if (j > 1) assert(before[k].angleTo(joint.quaternion) * hz <= 30.001)
+        })
+      }
+    }
+    assert(preview.casts[0] >= 6 && preview.casts[4] === 3)
     twin.dispose()
   }
   let triangles = 0

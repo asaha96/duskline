@@ -1,3 +1,5 @@
+import { begin, defeat, updateField, complete } from './expedition.js'
+import { levels, chapter, isPower } from './public/campaign.js'
 import { heroes, items, layout, fusions } from './public/data.js'
 const { sin, cos, hypot, min, max, abs, random, floor } = Math
 const cap = (n, a, b) => max(a, min(n, b)),
@@ -24,7 +26,7 @@ export const player = (id, h) => ({
 })
 export function draft(p, w) {
   const owned = (k) => p.items[k] || 0,
-    special = w % 3 === 2
+    special = isPower(w)
   let pool = Object.keys(items).filter((k) => (items[k][3] === 1) === special && owned(k) < items[k][3])
   let choice = special && !owned('power') ? ['power'] : []
   if (!special && pool.some(owned) && random() < 0.7) choice.push(pick(pool.filter(owned)))
@@ -32,7 +34,11 @@ export function draft(p, w) {
     (k) => !owned(k) && fusions.some(([a, b]) => (a === k && owned(b)) || (b === k && owned(a))),
   )
   if (pairs.length && choice.length < 3 && random() < 0.85) choice.push(pick(pairs))
-  while (choice.length < 3) choice.push(pick(pool.filter((k) => !choice.includes(k))))
+  while (choice.length < 3) {
+    const remaining = pool.filter((k) => !choice.includes(k))
+    if (!remaining.length) throw new Error('No upgrades left in this tier')
+    choice.push(pick(remaining))
+  }
   return choice
 }
 export function take(p, id) {
@@ -40,7 +46,8 @@ export function take(p, id) {
   if (id === 'heart') p.max += 40
 }
 export class Game {
-  constructor(ps) {
+  constructor(ps, roll = Math.random) {
+    this.roll = roll
     this.ps = ps
     this.wave = 0
     this.time = 0
@@ -50,7 +57,7 @@ export class Game {
   }
   next() {
     this.wave++
-    this.stage = floor((this.wave - 1) / 3)
+    this.stage = chapter(this.wave)
     this.map = layout(this.stage)
     this.state = 'play'
     this.ms = []
@@ -88,22 +95,37 @@ export class Game {
       }),
     )
     const n = this.ps.length
-    this.left = this.wave % 3 ? 6 + this.wave + 2 * (n - 1) + this.stage * 2 : 3 + this.stage * 2 + n
+    begin(this)
+    const boss = ['boss', 'zombie'].includes(this.mission.mode)
+    this.left = boss ? 4 + this.stage + n : 7 + Math.floor(this.wave * 0.52) + 2 * (n - 1) + this.stage
     this.spawnIn = 1.5
-    if (this.wave % 3 === 0) this.spawn('boss', 0, -10)
+    if (boss) this.spawn('boss', 0, -13)
+    if (this.mission.mode === 'hunt')
+      for (const [x, z] of [
+        [-23, 6],
+        [0, -26],
+        [23, 6],
+      ])
+        this.spawn('brute', x, z, true)
     for (let i = 0; i < min(4, this.left); i++) this.spawn('imp', i * 5 - 5, -3 - abs(i - 1) * 2)
     this.left -= 4
   }
-  spawn(type, x, z) {
+  spawn(type, x, z, elite = false) {
     let b = type === 'boss',
       s = this.stage,
       w = this.wave
     let hp = b
-      ? [2150, 4700, 8500][s] * (1 + 0.95 * (this.ps.length - 1))
-      : { imp: 56, eye: 78, brute: 160 }[type] * (1 + 0.14 * (w - 1)) * (1 + 0.16 * (this.ps.length - 1))
+      ? [2550, 5200, 8000, 11700, 15900][s] *
+        (this.mission.zombie ? 1.5 : 1) *
+        (1 + 0.95 * (this.ps.length - 1))
+      : { imp: 63, eye: 87, brute: 179 }[type] *
+        (1 + 0.14 * (w - 1)) *
+        (elite ? 2.25 : 1) *
+        (1 + 0.16 * (this.ps.length - 1))
     this.ms.push({
       id: ++this.uid,
       type,
+      elite,
       x,
       z,
       y: b ? 3 : type === 'eye' ? 5 : 1.15,
@@ -118,6 +140,10 @@ export class Game {
     return {
       state: this.state,
       wave: this.wave,
+      stage: this.stage,
+      mission: this.mission,
+      drops: this.drops,
+      elapsed: this.elapsed,
       time: this.time,
       left: this.left,
       ps: this.ps.map(({ input, pending, prev, ...p }) => p),
@@ -165,7 +191,7 @@ export class Game {
       p.stored += n
       return
     }
-    n = (n * (1 + this.stage * 0.26)) / (1 + 0.25 * (p.items.shell || 0))
+    n = (n * (1 + this.stage * 0.16)) / (1 + 0.25 * (p.items.shell || 0))
     p.hp = max(0, p.hp - n)
     p.taken += n
     b.immune = 0.38
@@ -177,7 +203,7 @@ export class Game {
     if (m.type === 'boss') {
       if (m.shield > 0) return
       // Excess burst cannot skip a phase. Each break moves the boss and signals the next attack.
-      const breaks = this.stage === 2 ? 2 : 1
+      const breaks = this.stage >= 2 ? 2 : 1
       m.phase ??= 0
       let threshold = (m.max * (breaks - m.phase)) / (breaks + 1)
       if (m.phase < breaks && m.hp - n <= threshold) {
@@ -208,6 +234,7 @@ export class Game {
     this.event('hit', m, c, m.r, null, Math.round(n), p.id)
     if (m.hp <= 0) {
       p.kills++
+      defeat(this, m)
       this.event('kill', m, c, m.r)
       return true
     }
@@ -215,10 +242,11 @@ export class Game {
   power(p, skill = true) {
     let i = p.items
     return (
-      1 +
-      0.22 * (i.powder || 0) +
-      (skill ? 0.35 * (i.glass || 0) : 0) +
-      (i.rush ? min(0.65, speed(p) * 0.028) : 0)
+      ((skill ? p.buff.focus : p.buff.fury) ? 2 : 1) *
+      (1 +
+        0.22 * (i.powder || 0) +
+        (skill ? 0.35 * (i.glass || 0) : 0) +
+        (i.rush ? min(0.65, speed(p) * 0.028) : 0))
     )
   }
   area(p, a, r, n, c = heroes[p.h].color, fx = true) {
@@ -261,10 +289,22 @@ export class Game {
     }
     all.sort((a, b) => a.err - b.err || a.t - b.t)
     let m = all[0]?.m
-    return { m, to: m ? pos(m) : point(dy < -0.1 ? min(32, abs(y / dy)) : 32), end: point(75), dx, dy, dz }
+    const head =
+      m?.type === 'boss' &&
+      !m.shield &&
+      dist({ ...m, y: m.y + 0.57 * m.r }, point(all[0].t + dy * 0.57 * m.r)) < m.r * 0.44
+    return {
+      m,
+      head,
+      to: m ? pos(m) : point(dy < -0.1 ? min(32, abs(y / dy)) : 32),
+      end: point(75),
+      dx,
+      dy,
+      dz,
+    }
   }
   shoot(p) {
-    const { m, end } = this.aim(p),
+    const { m, end, head } = this.aim(p),
       { h, items: i } = p,
       c = heroes[h].color,
       from = { ...pos(p), y: p.y + 1.4 }
@@ -289,6 +329,10 @@ export class Game {
       let damage = n * (a !== m ? 0.75 : 1)
       if (h === 2 && dist(a, p) < 11) damage *= 1.25
       if (h === 5 && dist(a, p) < 7) damage *= 1.24
+      if (a === m && head) {
+        damage *= i.eclipse ? 2.5 : 1.75
+        this.event('critical', a, 0xffdc67, a.r, null, Math.round(damage), p.id)
+      }
       this.hit(p, a, damage)
       if (h === 3) this.areaRaw(p, a, 4, damage * 0.48, c, a)
       if (a !== targets[0]) continue
@@ -643,7 +687,7 @@ export class Game {
       p.vx *= t
       p.vz *= t
     }
-    p.vy -= dt * (b.hover && p.vy < 0 ? 2 : 29)
+    p.vy -= dt * (b.hover && p.vy < 0 ? 2 : this.mission.weather === 'drift' ? 17 : 29)
     if (b.hover) p.vy = max(-2, p.vy)
     if (!b.dash && !b.train && !p.rope && speed(p) > v * 2.4) {
       p.vx *= 1 - dt * 0.7
@@ -651,7 +695,7 @@ export class Game {
     }
     for (let k of ['x', 'z']) {
       const old = p[k]
-      p[k] = cap(old + p['v' + k] * dt, -36.7, 36.7)
+      p[k] = cap(old + p['v' + k] * dt, -56.7, 56.7)
       if (this.height(p) > p.y + 0.12) {
         p[k] = old
         p['v' + k] = 0
@@ -689,7 +733,7 @@ export class Game {
           p.ground = false
         }
       }
-      if (!b.pad && this.map.pads.some(([x, z]) => hypot(p.x - x, p.z - z) < 2)) {
+      if (!b.pad && this.map.pads.some(([x, z]) => hypot(p.x - x, p.z - z) < 2.75)) {
         p.vy = 27
         p.ground = false
         b.pad = 1
@@ -705,7 +749,7 @@ export class Game {
       eye = m.type === 'eye',
       big = m.type === 'brute',
       d = plane(p, m) || 0.01
-    let v = (boss ? 3 : eye ? 4 : big ? 4.5 : 5.6) * (1 + this.stage * 0.19)
+    let v = (boss ? 3 : eye ? 4 : big ? 4.5 : 5.6) * (1 + this.stage * 0.11)
     let approach = d > (boss ? 11 : eye ? 14 : 1.4) ? 1 : eye || boss ? -0.3 : 0
     let dx = (p.x - m.x) / d,
       dz = (p.z - m.z) / d
@@ -722,7 +766,7 @@ export class Game {
       }
     let alt = max(this.height(m), p.y) + (boss ? 3.1 : eye ? 4.6 : m.r) + sin(this.time * 3 + m.id) * 0.22
     m.y += cap(alt - m.y, -6 * dt, 8 * dt)
-    if (m.shield > 0) m.shield -= dt
+    if (m.shield > 0) m.shield = max(0, m.shield - dt)
     m.cd -= dt
     if (m.cd > 0) return
     const fire = (angle, v, vy = 0) =>
@@ -734,12 +778,25 @@ export class Game {
         fire(angle + j * 0.16, 15, ((p.y + 0.9 - m.y) / max(4, d)) * 15)
       if (boss) {
         m.pulse++
-        if (this.stage === 2 && m.pulse % 3 === 0) {
+        if (m.pulse % 2 && this.stage > 0) {
+          // A travelling front leaves a gap at a different bearing each cast.
+          const slots = 8 + this.stage * 2
+          for (let j = 0; j < slots - 2; j++) {
+            const bearing = angle + ((j - 2) * 2 * Math.PI) / slots
+            const point = { x: p.x + 11 * sin(bearing), z: p.z + 11 * cos(bearing), y: p.y }
+            this.strike(point, 3.55, 1.1 + j * 0.088, 22, 'nova')
+          }
+        }
+        if (this.stage === 4 && m.pulse % 3 === 2) {
+          for (let j = -3; j <= 3; j++)
+            this.strike({ x: p.x, z: p.z + 6 * j, y: p.y }, 3.2, 1.65 + 0.055 * j, 25, 'storm')
+        }
+        if (this.stage >= 2 && m.pulse % 3 === 0) {
           const target = pos(p)
           for (let i = -4; i <= 4; i++)
             this.strike({ ...target, x: target.x + i * 5 }, 3.6, 1 + abs(i) * 0.09, 26)
         }
-        for (let q of this.ps) if (q.hp > 0) this.strike(pos(q), 4 + this.stage, 1.2, 32)
+        for (let q of this.ps) if (q.hp > 0) this.strike(pos(q), 4 + this.stage * 0.6, 1.2, 32)
         if (m.pulse % 2 === 0) {
           for (let j = 0; j < 18; j++) fire((j * Math.PI) / 9, 11, -1)
           if (this.stage > 0)
@@ -753,16 +810,17 @@ export class Game {
       m.cd = big ? 2.2 : 1.45
     }
   }
-  strike(a, r, t, n) {
+  strike(a, r, t, n, kind = 'danger') {
     this.zone(
       a,
       r,
       t,
-      0xff304c,
+      { acid: 0x95ff54, storm: 0x73cfff, nova: 0xffad54 }[kind] || 0xff304c,
       () => {
+        this.event('burst', a, kind === 'acid' ? 0x91ff47 : kind === 'storm' ? 0x74deff : 0xff6330, r)
         for (let p of this.ps) if (plane(a, p) < r && abs(p.y - a.y) < 3) this.hurt(p, n)
       },
-      'danger',
+      kind,
     )
   }
   step(dt) {
@@ -778,6 +836,7 @@ export class Game {
     }
     for (let p of this.ps) this.move(p, dt)
     this.ms = this.ms.filter((m) => m.hp > 0)
+    updateField(this, dt)
     for (let m of this.ms) this.mob(m, dt)
     this.bullets = this.bullets.filter((b) => {
       b.x += b.vx * dt
@@ -790,20 +849,22 @@ export class Game {
         }
       return (b.life -= dt) > 0 && b.y > 0
     })
+    if (this.mission.mode === 'survive' && this.mission.remaining > 3 && this.ms.length < 6)
+      this.left = max(1, this.left)
     if (this.left > 0 && (this.spawnIn -= dt) <= 0) {
       const angle = random() * 6.28
       this.spawn(
         pick(this.wave === 1 ? ['imp', 'eye'] : ['imp', 'imp', 'brute', 'eye']),
-        sin(angle) * 31,
-        cos(angle) * 31,
+        sin(angle) * 40,
+        cos(angle) * 40,
       )
       this.left--
       this.spawnIn = 1.35 / (1 + 0.18 * (this.ps.length - 1))
     }
     if (this.ps.every((p) => p.hp <= 0)) this.state = 'lost'
-    else if (this.left <= 0 && !this.ms.length) {
-      this.state = this.wave === 9 ? 'won' : 'draft'
-      for (let p of this.ps) p.choice = draft(p, this.wave)
+    else if (complete(this)) {
+      this.state = this.wave === levels.length ? 'won' : 'draft'
+      if (this.state === 'draft') for (let p of this.ps) p.choice = draft(p, this.wave)
     }
   }
 }

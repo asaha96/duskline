@@ -73,16 +73,18 @@ console.log('PASS · room isolation, host migration, solo pause and resume')
   const g = a.room.game
   function clear() {
     g.left = 0
+    g.mission.remaining = 0
+    g.mission.beacons = []
     g.ms = []
     for (let j = 0; j < 8; j++) host.tick()
   }
   clear()
-  assert.equal(a.last.draftMs, 8000)
+  assert.equal(a.last.draftMs, 5000)
   const [p, q] = g.ps,
     manual = p.choice[2],
     auto = q.choice[0]
   act(a, 'pick', { key: manual })
-  now += 7999
+  now += 4999
   host.tick()
   assert.equal(g.state, 'draft')
   assert.equal(p.items[manual], 1)
@@ -101,16 +103,16 @@ console.log('PASS · room isolation, host migration, solo pause and resume')
   assert.equal(q.autoPick, null)
   act(b, 'leave')
   clear()
-  now += 8000
+  now += 5000
   host.tick()
   assert.equal(g.wave, 4)
   assert.equal(
     Object.values(p.items).reduce((a, b) => a + b),
     3,
   )
-  console.log('PASS · eight-second deadline, early picks, late picks, disconnects and next-wave reset')
+  console.log('PASS · five-second deadline, early picks, late picks, disconnects and next-wave reset')
 }
-import { Track, Playback } from './public/motion.js'
+import { LocalMotion, Track, Playback } from './public/motion.js'
 {
   const track = new Track(),
     clock = new Playback()
@@ -131,4 +133,23 @@ import { Track, Playback } from './public/motion.js'
     before = time
   }
   console.log('PASS · teammate interpolation, yaw wrap, blink and packet gaps')
+}
+
+{
+  for (const hz of [30, 60, 120]) {
+    const m = new LocalMotion(),
+      p = { x: 0, y: 0, z: 0 }
+    for (let j = 0; j < hz; j++) {
+      const t = j / hz
+      if (j % (hz / 30) === 0) m.push(t, { x: 9 * t, y: 0, z: -3 * t, vx: 9, vy: 0, vz: -3 })
+      m.advance(p, 1 / hz)
+      assert(Math.abs(p.x - (9 * (j + 1)) / hz) < 1e-5)
+    }
+    for (let j = 0; j < 20; j++) m.advance(p, 1 / hz)
+    assert(p.x <= 9.46, 'prediction must stop when packets stop')
+    m.push(2, { x: 9, y: 0, z: -3, vx: 0, vy: -18, vz: 0, ground: true })
+    for (let j = 0; j < hz; j++) m.advance(p, 1 / hz)
+    assert(Math.abs(p.y) < 1e-5 && Math.abs(p.x - 9) < 1e-5)
+  }
+  console.log('PASS · local motion at 30, 60 and 120 Hz, ground contact and packet stalls')
 }

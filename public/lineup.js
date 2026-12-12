@@ -1,3 +1,4 @@
+import { previewFX } from './preview-fx.js'
 // Portraits and the live hero selector use the exact scene objects from combat.
 import * as T from './three.module.js'
 import { createHero } from './heroes.js'
@@ -17,6 +18,7 @@ export function lineup(mount) {
   scene.add(key, cold, edge, new T.HemisphereLight(0xfff2ef, 0xaba6bd, 1.27))
   const cast = heroes.map((_, h) => createHero(h))
   const portraits = []
+  const showFX = previewFX(scene)
   renderer.setSize(192, 192)
   const pose = {
     showPose: true,
@@ -28,6 +30,7 @@ export function lineup(mount) {
     yaw: 0,
     hp: 1,
     shots: 0,
+    casts: [0, 0, 0, 0, 0],
     buff: {},
   }
   for (const [index, actor] of cast.entries()) {
@@ -82,7 +85,11 @@ export function lineup(mount) {
   }
   size()
   addEventListener('resize', size)
-  let target = 0,
+  let action = -1,
+    age = 10,
+    zoom = 0,
+    reset = false,
+    target = 0,
     active,
     then = 0,
     turn = 0.45,
@@ -94,7 +101,13 @@ export function lineup(mount) {
   })
   function frame(now) {
     requestAnimationFrame(frame)
-    if (mount.parentElement.hidden || !document.getElementById('studio').hidden || document.hidden) return
+    if (
+      !document.getElementById('opening').hidden ||
+      mount.parentElement.hidden ||
+      !document.getElementById('studio').hidden ||
+      document.hidden
+    )
+      return
     const t = now * 0.001,
       dt = Math.min((now - then) * 0.001, 0.055)
     then = now
@@ -107,11 +120,29 @@ export function lineup(mount) {
     }
     turn += (0.7 - mx * 0.42 - turn) * (1 - Math.exp(-7 * dt))
     actor.g.rotation.y = Math.PI - turn
-    actor.animate(pose, t, dt, true)
-    actor.g.position.x = camera.aspect * 0.305
-    const level = actor.g.scale.y * 1.182
-    camera.position.set(0, level + 0.165 + my * 0.085, 3.55)
+    age += dt
+    const activeMove = age < (target === 3 && action === 3 ? 3.32 : action === 0 ? 0.86 : 2.21)
+    if (action >= 0 && age >= 0.28 && age - dt < 0.28) pose.casts[action]++
+    const launch =
+      (action === 1 && [1, 4].includes(target)) ||
+      (action === 3 && [2, 4].includes(target)) ||
+      (action === 2 && target === 4)
+    const u = (age - 0.28) / (target === 2 ? 0.97 : target === 4 && action === 2 ? 0.4 : 1.31)
+    pose.ground = !(launch && u > 0 && u < 1)
+    pose.rope = !pose.ground && action === 1 && target === 4
+    pose.vy = pose.ground ? 0 : 20 * (1 - 2 * u)
+    pose.vz = pose.ground ? 0 : -8
+    pose.buff.hover = !pose.ground && target === 1
+    pose.resetPreview = reset
+    reset = false
+    actor.animate(pose, t, dt, !activeMove)
+    zoom += ((activeMove ? 1 : 0) - zoom) * (1 - Math.exp(-dt * 11))
+    actor.g.position.y = pose.ground ? 0 : 0.99 * u * (1 - u)
+    actor.g.position.x = camera.aspect * (0.305 + 0.13 * zoom)
+    const level = actor.g.scale.y * (1.182 - 0.287 * zoom)
+    camera.position.set(0, level + 0.165 + my * 0.085, 3.55 + zoom * (target === 5 ? 3.28 : 2.57))
     camera.lookAt(0, level + 0.014, 0)
+    showFX(actor, target, action, age - 0.28)
     sky.material.uniforms.time.value = t
     skyCamera.rotation.y = -0.32 - mx * 0.037
     renderer.clear()
@@ -122,7 +153,15 @@ export function lineup(mount) {
   requestAnimationFrame(frame)
   return {
     portraits,
+    preview(k) {
+      action = k
+      age = 0
+      reset = true
+    },
     choose(i) {
+      action = -1
+      age = 20
+      reset = true
       target = i
     },
   }

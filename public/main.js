@@ -1,5 +1,8 @@
+import { opening, endCredits } from './overture.js'
+import { conductor } from './score.js'
+import { levels, isPower, drops, guardians, missionText, weatherNames } from './campaign.js'
 import { lineup } from './lineup.js'
-import { DRAFT_MS, heroes, keys, loot, items, fusions, districts, bosses } from './data.js'
+import { DRAFT_MS, heroes, keys, loot, items, fusions, districts } from './data.js'
 import { icon } from './icons.js'
 import { World } from './world.js'
 import { openShowcase } from './showcase.js'
@@ -9,7 +12,7 @@ function closeGallery() {
   gallery = null
   if (location.hash.startsWith('#model-')) {
     const url = new URL(location.href)
-    for (const k of ['portrait', 'action', 'skill']) url.searchParams.delete(k)
+    for (const k of ['portrait', 'action', 'skill', 'combat']) url.searchParams.delete(k)
     history.replaceState(null, '', url.pathname + url.search)
   }
 }
@@ -54,6 +57,8 @@ let h = 0,
 let muted = localStorage.mute === 'true',
   sens = +(localStorage.sensitivity || 1),
   audio,
+  score,
+  finishAt = 0,
   input = {},
   yaw = 0,
   pitch = -0.12,
@@ -87,6 +92,21 @@ function sound(freq = 270, duration = 0.1, vol = 0.04, end = 60, type = 'triangl
 function unlock() {
   if (!audio) audio = new AudioContext()
   if (audio.state === 'suspended') audio.resume()
+  score ??= conductor(audio, () =>
+    muted || document.hidden || paused
+      ? 'mute'
+      : view === 'won'
+        ? 'credits'
+        : view === 'lost'
+          ? 'lost'
+          : view === 'play'
+            ? game.ms.some((m) => m.type === 'boss')
+              ? 'boss'
+              : 'chase'
+            : view === 'draft'
+              ? 'bridge'
+              : 'intro',
+  )
 }
 function portrait(i) {
   return (
@@ -98,7 +118,9 @@ function portrait(i) {
 function skill(i, k, ingame = false) {
   let [name, desc, ic, cd] = heroes[i].kit[k]
   return (
-    '<div class="skill" tabindex="0"><div>' +
+    '<div class="skill" tabindex="0" ' +
+    (ingame ? '' : 'role="button" data-demo="' + k + '" aria-label="Preview ' + name + '"') +
+    '><div>' +
     icon(ic) +
     (ingame ? '<b id="cd' + k + '"></b>' : '') +
     '</div><label>' +
@@ -129,7 +151,7 @@ function select(i) {
     a.bio +
     '</p><div class="kit">' +
     keys.map((_, k) => skill(h, k)).join('') +
-    '</div>'
+    '</div><div id="moveLabel">Click an ability to preview</div>'
   $('count').textContent = '0' + (h + 1) + ' / 06'
   document.querySelectorAll('.hero').forEach((b, i) => {
     b.classList.toggle('selected', h === i)
@@ -207,9 +229,9 @@ const controls =
 $('guide').onclick = () =>
   panel(
     'How to play',
-    'Clear nine waves across three districts. Defeat a boss every third wave and draft relics between fights. Defeat resets the run.' +
+    'Cross five districts and 25 levels. Touch gold beams in relay runs, hunt marked elites, or survive until time expires. Defeat each guardian and its crew every fifth level. Choose an upgrade within five seconds.' +
       controls +
-      '<p>Use glowing pads for height. Dodge red rings or jump over them. Stand within 5 m of a downed ally for 2 seconds to revive them.</p>' +
+      '<p>Hit a boss’s gold weak point for a critical. Green drops heal, amber doubles primary damage and purple doubles skill damage. Use glowing pads for height. Dodge red rings or jump over them. Stand within 5 m of a downed ally for 2 seconds to revive them.</p>' +
       btn('close', 'Got it', 'gold'),
     'guide',
   )
@@ -253,6 +275,7 @@ function online() {
 function lobby() {
   let host = room.players[0].id === me,
     invite = new URL(location.pathname, room.lan || location.origin)
+  if (p2p) invite.searchParams.set('v', '5')
   invite.searchParams.set('join', room.code)
   panel(
     'Squad · ' + room.players.length + ' / 4',
@@ -297,7 +320,28 @@ function lobby() {
     'lobby',
   )
 }
+function preview(k) {
+  if (view !== 'menu' || modal || gallery) return
+  unlock()
+  models?.preview(k)
+  document.querySelector('#info p').textContent = heroes[h].kit[k][1]
+  $('moveLabel').textContent = heroes[h].kit[k][0] + '  /  ' + keys[k]
+  document
+    .querySelectorAll('[data-demo]')
+    .forEach((el) => el.classList.toggle('previewing', Number(el.dataset.demo) === k))
+  sound(215 + k * 85, 0.21, 0.039, 90)
+}
+function enter() {
+  unlock()
+  $('opening').hidden = true
+  $('enterCity')?.blur()
+  transition()
+}
+function transition() {
+  $('crossfade').animate([{ opacity: 0.84 }, { opacity: 0 }], { duration: 690, easing: 'ease-out' })
+}
 function hide() {
+  $('overlay').classList.remove('ending')
   modal = ''
   $('overlay').hidden = true
   $('overlay').innerHTML = ''
@@ -340,6 +384,7 @@ function menu() {
   } else send('leave')
   hide()
   view = 'menu'
+  finishAt = 0
   paused = false
   game = room = null
   input = {}
@@ -362,6 +407,11 @@ function ready() {
 }
 document.addEventListener('click', async (e) => {
   unlock()
+  const demo = e.target.closest('[data-demo]')
+  if (demo) {
+    preview(+demo.dataset.demo)
+    return
+  }
   let el = e.target.closest('button')
   if (!el) {
     if (view === 'play' && !modal) lock()
@@ -373,6 +423,16 @@ document.addEventListener('click', async (e) => {
     return
   }
   if (el.dataset.pick != null && room) send('select', { h: +el.dataset.pick })
+  if (el.id === 'enterCity') {
+    enter()
+    return
+  }
+  if (el.id === 'introSound') {
+    if (el.dataset.started || muted) toggleSound()
+    el.dataset.started = 1
+    el.textContent = muted ? 'Enable music' : 'Mute music'
+    return
+  }
   const a = el.dataset.act
   if (a === 'close') {
     if (room || modal === 'connecting') menu()
@@ -471,7 +531,7 @@ if (code) {
   closeGallery()
   history.replaceState(null, '', location.pathname)
   if (p2p) enterRoom(code)
-}
+} else if (!gallery && !new URL(location.href).searchParams.has('heroes')) opening()
 let pickEnd = 0
 function receive(m) {
   if (m.state === 'draft') pickEnd = performance.now() + m.draftMs
@@ -488,7 +548,10 @@ function receive(m) {
       pitch = -0.12
       $('menu').hidden = true
       $('hud').hidden = false
-      world.reset(Math.floor((m.wave - 1) / 3))
+      finishAt = 0
+      for (const anim of world.canvas.getAnimations()) anim.cancel()
+      transition()
+      world.reset(m.stage)
       $('powers').innerHTML =
         keys.map((_, i) => skill(h, i, true)).join('') +
         '<div class="skill"><div>' +
@@ -497,7 +560,16 @@ function receive(m) {
       $('bag').innerHTML = Object.entries(mine().items)
         .map(([k, v]) => '<span>' + icon(loot(k, h)[2]) + ' ×' + v + '</span>')
         .join('')
-      $('banner').innerHTML = '<small>' + districts[Math.floor((m.wave - 1) / 3)] + '</small>Wave ' + m.wave
+      $('banner').innerHTML =
+        '<small>' +
+        districts[m.stage] +
+        ' · ' +
+        m.wave +
+        ' / 25</small>' +
+        levels[m.wave - 1][0] +
+        '<small>' +
+        missionText[m.mission.mode] +
+        '</small>'
       let unlocked = combos(mine()).find(
         (pair) =>
           !old?.ps.find((p) => p.id === me)?.items[pair[0]] ||
@@ -508,15 +580,33 @@ function receive(m) {
         $('banner').innerHTML += '<small>Auto-picked · ' + loot(mine().autoPick, h)[0] + '</small>'
         lock()
       }
+      const radio = $('radio')
+      radio.textContent = m.mission.zombie
+        ? 'The dead are back on the tracks. Finish them before the signal repeats.'
+        : levels[m.wave - 1][3]
+      radio.animate(
+        [{ opacity: 0 }, { offset: 0.14, opacity: 1 }, { offset: 0.83, opacity: 1 }, { opacity: 0 }],
+        { duration: 4250 },
+      )
       clearTimeout(bannerTimer)
-      bannerTimer = setTimeout(() => ($('banner').textContent = ''), 1800)
+      bannerTimer = setTimeout(() => ($('banner').textContent = ''), 2310)
       world.update(m, mine(), true)
       sound(120, 0.6, 0.05, 360)
     } else {
       document.exitPointerLock()
       $('hud').hidden = true
       if (view === 'draft') draft()
-      else summary()
+      else {
+        world.update(m, mine())
+        finishAt = performance.now() + (view === 'lost' ? 1550 : 920)
+        world.canvas.animate(
+          [
+            { filter: 'none' },
+            { filter: view === 'lost' ? 'grayscale(1) brightness(.36)' : 'brightness(1.46)' },
+          ],
+          { duration: view === 'lost' ? 1550 : 920, fill: 'forwards' },
+        )
+      }
     }
   }
   if (view === 'play') {
@@ -533,12 +623,13 @@ function receive(m) {
         sound(90, 0.3, 0.13, 25, 'square')
         $('vignette').animate([{ opacity: 1 }, { opacity: 0 }], 480)
       }
+      if (drops[e.t] && e.id === me) toast(drops[e.t][0] + (e.t === 'heal' ? ' · +32% HP' : ' · 8s'))
       if (e.t === 'kill') sound(380, 0.22, 0.035, 920)
       if (e.t === 'ring' && e.r > 6) sound(110, 0.32, 0.052, 25)
     }
   } else if (view === 'draft' && !mine().choice && modal !== 'waiting') {
     panel('Pick locked in', 'Waiting for your squad…' + countdown(), 'waiting', false)
-  } else if (view !== 'draft' && old?.ps.length !== m.ps.length) summary()
+  } else if (!finishAt && view !== 'draft' && old?.ps.length !== m.ps.length) summary()
 }
 function countdown() {
   return '<div id="pickTimer"><div><span id="pickLabel"></span><strong id="seconds"></strong></div><div class="track"><div id="remaining"></div></div></div>'
@@ -551,17 +642,25 @@ function updateClock(t) {
   $('pickTimer').classList.toggle('urgent', left < 3000)
   $('pickLabel').textContent = mine().choice
     ? 'Auto-pick   /   ' + loot(mine().choice[0], h)[0]
-    : 'Next wave in'
+    : 'Next level in'
 }
 function draft() {
   const p = mine(),
-    special = game.wave % 3 === 2
+    special = isPower(game.wave)
   modal = 'draft'
   $('overlay').hidden = false
   $('overlay').innerHTML =
-    '<div class="draft"><div class="meta">Wave 0' +
+    '<div class="draft"><div class="route" aria-hidden="true">' +
+    levels
+      .map((_, i) => '<i class="' + (i < game.wave ? 'lit' : i === game.wave ? 'next' : '') + '"></i>')
+      .join('') +
+    '</div><div class="meta">Level ' +
     game.wave +
-    ' cleared</div><h2>Choose a ' +
+    ' cleared &nbsp; / &nbsp; Next · ' +
+    levels[game.wave][0] +
+    '</div><p class="dispatch">' +
+    levels[game.wave][3] +
+    '</p><h2>Choose a ' +
     (special ? 'power' : 'relic') +
     '</h2>' +
     countdown() +
@@ -599,13 +698,25 @@ function draft() {
 }
 function summary() {
   let p = mine()
+  if (view === 'won') {
+    modal = 'summary'
+    $('overlay').hidden = false
+    $('overlay').classList.add('ending')
+    $('overlay').innerHTML =
+      endCredits(game, heroes) +
+      '<div class="endButtons">' +
+      btn('leave', 'Heroes') +
+      (game.ps[0].id === me ? btn('start', 'Run again', 'gold') : '') +
+      '</div>'
+    return
+  }
   panel(
     view === 'won' ? 'Dawn breaks' : 'Run ended',
     '<p>' +
       heroes[h].name +
-      ' · Wave ' +
+      ' · Level ' +
       game.wave +
-      ' / 9 · ' +
+      ' / 25 · ' +
       clock(game.time) +
       '</p><div class="rows"><div><b>Eliminations</b>' +
       p.kills +
@@ -630,20 +741,43 @@ const clock = (t) => [Math.floor(t / 60), Math.floor(t % 60)].map((x) => ('0' + 
 function hud() {
   let p = mine(),
     g = game,
-    d = Math.floor((g.wave - 1) / 3),
+    d = g.stage,
     boss = g.ms.find((m) => m.type === 'boss')
   const bar = (a) => '<div class="bar"><i style="width:' + (100 * a.hp) / a.max + '%"></i></div>'
+  const q = g.mission
+  const detail =
+    q.mode === 'relay'
+      ? 3 - q.beacons.length + ' / 3 signals'
+      : q.mode === 'survive'
+        ? Math.ceil(q.remaining) + 's left'
+        : q.mode === 'hunt'
+          ? g.ms.filter((m) => m.elite).length + ' elites left'
+          : g.ms.length + g.left + ' hostiles'
   $('wave').innerHTML =
     '<small>' +
     districts[d] +
-    '</small>WAVE 0' +
-    g.wave +
-    ' / 09 &nbsp; · &nbsp; ' +
+    '</small>LEVEL ' +
+    String(g.wave).padStart(2, '0') +
+    ' / 25 · ' +
     clock(g.time) +
     '<div>' +
-    (g.ms.length + g.left) +
-    ' HOSTILES</div>'
-  $('boss').innerHTML = boss ? bosses[d] + (boss.shield > 0 ? ' · SHIELDED' : '') + bar(boss) : ''
+    missionText[q.mode] +
+    ' · ' +
+    detail +
+    '</div>' +
+    (q.weather ? '<div class="weather">' + weatherNames[q.weather] + '</div>' : '') +
+    (q.zombie
+      ? '<div class="weather">+50% boss HP · ' +
+        (q.window > 0 ? Math.ceil(q.window) + 's until revival roll' : '90s after first kill') +
+        '</div>'
+      : '') +
+    ['fury', 'focus']
+      .filter((k) => p.buff[k] > 0)
+      .map((k) => '<div class="weather">' + drops[k][0] + ' · ' + Math.ceil(p.buff[k]) + 's</div>')
+      .join('')
+  $('boss').innerHTML = boss
+    ? guardians[d] + (boss.shield > 0 ? ' · SHIELDED' : ' · Aim for gold') + bar(boss)
+    : ''
   $('team').innerHTML = g.ps
     .filter((a) => a !== p)
     .map((a) => '<div>' + heroes[a.h].name + (a.hp ? '' : ' · DOWN') + bar(a) + '</div>')
@@ -696,6 +830,13 @@ const mapping = {
 }
 function key(e, on) {
   if (e.repeat) return
+  if (!$('opening').hidden) {
+    if (on && ['Enter', 'Space'].includes(e.code) && e.target.id !== 'introSound') {
+      e.preventDefault()
+      enter()
+    }
+    return
+  }
   if (gallery) {
     if (on && e.code === 'Escape') closeGallery()
     if (on && e.code === 'ArrowRight') gallery.next(1)
@@ -709,6 +850,12 @@ function key(e, on) {
     return
   }
   if (view === 'menu' && !modal && on) {
+    if (e.target.dataset?.demo != null && ['Space', 'Enter'].includes(e.code)) {
+      e.preventDefault()
+      preview(+e.target.dataset.demo)
+      return
+    }
+    if (e.code === 'KeyE' || e.code === 'KeyQ') preview(e.code === 'KeyE' ? 2 : 3)
     if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') select(h + (e.code === 'ArrowRight' ? 1 : -1))
     if (+e.key >= 1 && +e.key <= 6) select(+e.key - 1)
   }
@@ -767,6 +914,14 @@ window.onblur = () => {
 }
 function frame(t) {
   requestAnimationFrame(frame)
+  if (finishAt && ['won', 'lost'].includes(view)) {
+    world.draw(t, game, mine(), yaw, pitch)
+    if (t >= finishAt) {
+      finishAt = 0
+      summary()
+    }
+    return
+  }
   if (view === 'draft') updateClock(t)
   if (view !== 'play' || paused) return
   if (t - lastSend > 26) {

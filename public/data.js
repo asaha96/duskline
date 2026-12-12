@@ -1,4 +1,4 @@
-export const DRAFT_MS = 8000
+export const DRAFT_MS = 5000
 export const heroes = [
   [
     'Rook',
@@ -107,6 +107,7 @@ export const heroes = [
 }))
 export const keys = ['LMB', 'RMB', 'E', 'Q']
 export const items = {
+  eclipse: ['Sunbreaker', 'Boss weak points take 2.5× primary damage instead of 1.75×.', 'target', 1],
   powder: ['Black Powder', '+22% attack and skill damage per stack.', 'burst', 4],
   spring: ['Mainspring', '+25% primary fire rate per stack.', 'darts', 4],
   wire: [
@@ -156,19 +157,8 @@ export const items = {
   nova: ['Solar Flare', 'Every 4 seconds, burn all enemies within 18 meters for 155 damage.', 'sun', 1],
 }
 export const loot = (id, h) => (id === 'power' ? heroes[h].power : items[id])
-export const districts = ['Cinder Heights', 'The Narrows', 'Midnight Exchange']
+export { districts, layout } from './campaign.js'
 export const bosses = ['The Tollkeeper', 'The Warden', 'The Last Conductor']
-export function layout(d) {
-  const blocks = [],
-    pads = []
-  for (let x of [-1, 1])
-    for (let z of [-1, 1]) {
-      blocks.push([x * (14 + d * 2), z * (13 - d * 2), 8, 7, 3 + d], [x * (29 - d * 2), z * 23, 7, 9, 7 + d])
-      pads.push([x * 9, z * 7])
-    }
-  blocks.push([-26, 0, 7, 9, 5], [26, 0, 7, 9, 5], [0, -26, 11, 6, 4], [0, 26, 11, 6, 4])
-  return { blocks, pads }
-}
 // Each pairing grants a single behavior, independent of stack count.
 export const fusions = [
   ['wire', 'storm', 'Chain Reaction', 'A charged shot also shocks up to four nearby enemies for 80 damage.'],

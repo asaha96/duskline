@@ -4,12 +4,15 @@ import * as T from './three.module.js'
 export function firmament(scene, d) {
   const colors = [
     [0xffd499, 0xffbb7e, 0x23669d, 0xfff3dc],
+    [0xabede5, 0xa8fff4, 0x16377b, 0xacf4f3],
     [0xf7988a, 0xfd8f62, 0x3b306d, 0xffc7aa],
+    [0xff9363, 0xff7422, 0x372035, 0xb85239],
     [0x8f8cdb, 0xc584cb, 0x101739, 0x9695d9],
   ][d]
   const mat = new T.ShaderMaterial({
     side: T.BackSide,
     depthWrite: false,
+    depthTest: false,
     uniforms: {
       time: { value: 0 },
       haze: { value: new T.Color(colors[0]) },
@@ -62,6 +65,8 @@ export function firmament(scene, d) {
    }`,
   })
   const sky = new T.Mesh(new T.SphereGeometry(500, 40, 24), mat)
+  sky.renderOrder = -100
+  sky.frustumCulled = false
   scene.add(sky)
   return sky
 }
@@ -77,7 +82,9 @@ export function gardens(scene, d, rand) {
   const V = (x, y, z) => new T.Vector3(x, y, z)
   const leaves = [
     [0x244741, 0x35745b, 0x86ad62, 0xe69b45, 0xffcb5f],
+    [0x16445b, 0x167d7c, 0x60ccc6, 0x86ffde, 0xc1f6ed],
     [0x4c2940, 0xb34048, 0xe96548, 0xff8c41, 0xffc374],
+    [0x511921, 0x983423, 0xc4561c, 0xf95517, 0xffbc50],
     [0x212959, 0x63378a, 0x9953aa, 0xff7ca9, 0xfab9da],
   ][d]
   const palette = new Map()
@@ -147,14 +154,14 @@ export function gardens(scene, d, rand) {
   for (let k = 0; k < 4; k++) {
     const a = (k * PI) / 2
     for (let i = -3; i <= 3; i++) {
-      const along = i * 11.2 + rand() * 2
+      const along = i * 16.3 + rand() * 2
       const v = (u, y, r) => V(u * cos(a) - r * sin(a), y, u * sin(a) + r * cos(a))
       if (i % 2 !== 0) {
-        const p = v(along, -1, 40)
+        const p = v(along, -1, 61)
         tree(p.x, p.y, p.z, 1 + rand() * 0.62)
       }
       for (let j = 0; j < 194; j++) {
-        const p = v(along + (rand() - 0.5) * 9, 0.02, 36.64 + rand() * 1.29)
+        const p = v(along + (rand() - 0.5) * 9, 0.02, 57.46 + rand() * 1.29)
         const height = rand() * 0.59 + 0.13
         for (let l = 0; l < 3; l++) spray(p, 0.11 + rand() * 0.12, leaves[l], height * 4, 0.08, 1.04)
         if (j % 3 === 0) {

@@ -1,3 +1,4 @@
+import { combatDemo } from './combat-demo.js'
 import * as T from './three.module.js'
 import { createHero } from './heroes.js'
 import { createEnemy, mobNames } from './enemies.js'
@@ -8,7 +9,7 @@ export function openShowcase(initial, close, action = false) {
   const host = document.getElementById('studio')
   host.hidden = false
   host.innerHTML =
-    '<div class="modelStage"></div><div class="exhibit"><div class="meta">Duskline &nbsp; / &nbsp; Model gallery</div><div class="modelIndex"></div><h2></h2><div class="modelClass"></div><div class="row"><button class="outline" id="backward" aria-label="Previous model">←</button><button class="outline" id="forward" aria-label="Next model">→</button></div><div class="viewModes"><button id="portrait" class="outline">Portrait</button><button class="outline" id="demo"></button></div><div class="moves"></div></div><button id="closeStudio" class="outline">Close &nbsp; ×</button><div class="hint">Drag to rotate &nbsp; / &nbsp; Scroll to zoom</div>'
+    '<div class="modelStage"></div><div class="exhibit"><div class="meta">Duskline &nbsp; / &nbsp; Model gallery</div><div class="modelIndex"></div><h2></h2><div class="modelClass"></div><div class="row"><button class="outline" id="backward" aria-label="Previous model">←</button><button class="outline" id="forward" aria-label="Next model">→</button></div><div class="viewModes"><button id="portrait" class="outline">Portrait</button><button class="outline" id="demo"></button><button class="outline" id="combat">Combat</button></div><div class="moves"></div></div><button id="closeStudio" class="outline">Close &nbsp; ×</button><div class="hint">Drag to rotate &nbsp; / &nbsp; Scroll to zoom</div>'
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(2, Math.max(devicePixelRatio, 1.45)))
   renderer.shadowMap.enabled = true
@@ -17,7 +18,7 @@ export function openShowcase(initial, close, action = false) {
   host.querySelector('.modelStage').append(canvas)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(32, 1, 0.1, 20)
-  scene.add(new T.HemisphereLight(0xfff5e4, 0x9c87a2, 1.16))
+  scene.add(new T.HemisphereLight(0xfff4eb, 0xa0879b, 0.89))
   const sun = (c, x, y, z, v) => {
     const l = new T.DirectionalLight(c, v)
     l.position.set(x, y, z)
@@ -27,14 +28,14 @@ export function openShowcase(initial, close, action = false) {
       l.shadow.mapSize.set(1536, 1536)
       Object.assign(l.shadow.camera, { near: 1, far: 16, left: -2.2, right: 2.2, bottom: -1, top: 3 })
       l.shadow.camera.updateProjectionMatrix()
-      l.shadow.normalBias = 0.009
-      l.shadow.bias = -0.00024
+      l.shadow.normalBias = 0.0021
+      l.shadow.bias = -0.000092
       l.shadow.radius = 3
     }
   }
-  sun(0xffe6cb, 4, 6, 5, 2.45)
-  sun(0xa1ceff, -3, 1, 2, 1.14)
-  sun(0xff9961, -2, 3, -4, 3.3)
+  sun(0xffebd9, 4, 4.8, 5.5, 2.58)
+  sun(0xaccaff, -3, 1, 2, 0.72)
+  sun(0xffbc88, -2, 2, -4, 4.63)
   const platform = new T.Mesh(
     new T.CylinderGeometry(1.23, 1.26, 0.094, 80),
     new T.MeshPhongMaterial({ color: 0x292939 }),
@@ -51,7 +52,8 @@ export function openShowcase(initial, close, action = false) {
   const query = new URL(location.href).searchParams
   let skill = [1, 2, 3].includes(Number(query.get('skill'))) ? Number(query.get('skill')) : 0
   let portrait = query.get('portrait') === '1' && !skill
-  let elapsed = 0,
+  let combat = query.get('combat') === '1' && !skill && !portrait,
+    elapsed = 0,
     casts,
     zoomTarget = 1,
     framing = 0,
@@ -59,7 +61,7 @@ export function openShowcase(initial, close, action = false) {
   let i,
     actor,
     spin = 0,
-    demo = action && !portrait && !skill,
+    demo = action && !portrait && !skill && !combat,
     floatHeight = 0,
     drag = null,
     zoom = 1,
@@ -76,13 +78,16 @@ export function openShowcase(initial, close, action = false) {
   function sync() {
     if (location.protocol !== 'file:') {
       const url = new URL(location.href)
-      for (const k of ['portrait', 'action', 'skill']) url.searchParams.delete(k)
+      for (const k of ['portrait', 'action', 'skill', 'combat']) url.searchParams.delete(k)
+      if (combat) url.searchParams.set('combat', 1)
       if (portrait) url.searchParams.set('portrait', 1)
       if (demo) url.searchParams.set('action', 1)
       if (skill) url.searchParams.set('skill', skill)
       url.hash = 'model-' + (i + 1)
       history.replaceState(null, '', url)
     }
+    el('#combat').hidden = i >= 6
+    el('#combat').setAttribute('aria-pressed', combat)
     el('#portrait').hidden = i >= 6
     el('#portrait').textContent = portrait ? 'Full body' : 'Portrait'
     el('#demo').textContent = demo ? 'Idle' : i < 6 ? 'Run' : 'Play action'
@@ -101,9 +106,24 @@ export function openShowcase(initial, close, action = false) {
       }
     elapsed = 0
     resetPreview = true
-    zoomTarget = portrait ? (i === 0 ? 3.25 : 3.82) : skill ? (i === 5 ? 0.715 : i === 2 ? 0.792 : 0.862) : 1
+    zoomTarget = combat
+      ? i === 5
+        ? 0.735
+        : 0.813
+      : portrait
+        ? i === 0
+          ? 3.25
+          : 3.82
+        : skill
+          ? i === 5
+            ? 0.715
+            : i === 2
+              ? 0.792
+              : 0.862
+          : 1
   }
-  function select(face, run, k) {
+  function select(face, run, k, chain = false) {
+    combat = chain
     portrait = face
     demo = run
     skill = k
@@ -116,6 +136,7 @@ export function openShowcase(initial, close, action = false) {
     }
     i = (n + 12) % 12
     if (i >= 6) {
+      combat = false
       portrait = false
       skill = 0
     }
@@ -136,11 +157,11 @@ export function openShowcase(initial, close, action = false) {
         ? 'Hero   /   ' + heroes[i].role
         : i < 9
           ? 'Mob   /   ' + ['Melee', 'Ranged', 'Heavy'][i - 6]
-          : 'Boss   /   Wave ' + (i - 8) * 3
+          : 'Boss   /   Level ' + ['5 & 15', '10 & 20', '25'][i - 9]
     el('.modelIndex').textContent = String(i + 1).padStart(2, '0') + '    /    12'
     sync()
     zoom = zoomTarget
-    framing = skill && i === 5 ? 0.18 : 0
+    framing = (skill || combat) && i === 5 ? 0.18 : 0
   }
   function draw(now) {
     const dt = Math.min(0.05, (now - then) * 0.001)
@@ -148,9 +169,9 @@ export function openShowcase(initial, close, action = false) {
     const t = now / 1000
     const hero = i < 6
     zoom += (zoomTarget - zoom) * (1 - Math.exp(-dt * 8))
-    framing += ((skill && i === 5 ? 0.18 : 0) - framing) * (1 - Math.exp(-dt * 8))
+    framing += (((skill || combat) && i === 5 ? 0.18 : 0) - framing) * (1 - Math.exp(-dt * 8))
     const start = 0.46
-    const duration = i === 3 && skill === 3 ? 3.7 : i === 5 && skill === 3 ? 2.76 : 2.22
+    const duration = combat ? 4.65 : i === 3 && skill === 3 ? 3.7 : i === 5 && skill === 3 ? 2.76 : 2.22
     const previous = elapsed
     elapsed += dt
     if (elapsed > duration) elapsed -= duration
@@ -178,15 +199,16 @@ export function openShowcase(initial, close, action = false) {
       rope: air && i === 4 && skill === 1,
       cd: demo ? 1.7 - (t % 1.7) : 1,
     }
-    actor.animate(a, t, dt, !demo && !skill)
+    const chainY = combat ? combatDemo(i, elapsed, previous, a) : 0
+    actor.animate(a, t, dt, !demo && !skill && !combat)
     resetPreview = false
-    actor.g.rotation.y = spin
-    floatHeight = air ? (i === 2 ? 0.39 : 0.29) * 4 * u * (1 - u) : 0
+    actor.g.rotation.y = spin - a.yaw
+    floatHeight = combat ? chainY : air ? (i === 2 ? 0.44 : 0.29) * 4 * u * (1 - u) : 0
     actor.g.position.y = hero ? floatHeight : 1.2
     const dist =
       ((i === 8 ? 5.1 : i >= 9 ? 5.45 : i === 2 ? 4.68 : hero ? 4.47 : 4.94) / zoom) *
       Math.max(1, 0.93 / camera.aspect)
-    camera.position.set(0, 1.52 + (hero ? T.MathUtils.clamp(zoom - 1, 0, 1) * 0.39 : 0), dist)
+    camera.position.set(0, 1.52 + (hero ? T.MathUtils.clamp(zoom - 1, 0, 1) * 0.44 : 0), dist)
     camera.lookAt(
       0,
       hero
@@ -216,6 +238,7 @@ export function openShowcase(initial, close, action = false) {
   }
   el('#backward').onclick = () => show(i - 1)
   el('#forward').onclick = () => show(i + 1)
+  el('#combat').onclick = () => select(false, false, 0, !combat)
   el('#demo').onclick = () => select(false, !demo, 0)
   el('#portrait').onclick = () => select(!portrait, false, 0)
   el('#closeStudio').onclick = close

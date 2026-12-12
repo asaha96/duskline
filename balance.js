@@ -4,14 +4,17 @@ Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 const { Game, player, take } = await import('./sim.js')
 const { heroes } = await import('./public/data.js')
 export const builds = {
-  marksman: 'powder powder spring spring crit power ghost comet',
-  acrobat: 'boots star star haste bomb power rush storm',
-  circuit: 'wire wire haste glass glass power nova storm',
+  marksman:
+    'powder powder powder powder spring spring spring spring crit crit crit crit wire wire heart heart fang fang boots power ghost comet rush storm',
+  acrobat:
+    'boots boots boots star star star haste haste haste haste bomb bomb bomb powder powder glass glass shell fang power rush storm nova ghost',
+  circuit:
+    'wire wire wire haste haste haste haste glass glass glass glass powder powder powder powder heart heart fang boots power nova storm comet rush',
 }
 function fight(h, build, n, crowd) {
   let ps = Array.from({ length: n }, (_, i) => player(i + 1, h))
-  let g = new Game(ps)
-  g.wave = 8
+  let g = new Game(ps, () => 0.8)
+  g.wave = 24
   g.next()
   g.left = 0
   g.ms = g.ms.slice(0, 1)
@@ -23,6 +26,7 @@ function fight(h, build, n, crowd) {
   // Measure sustained output without deaths or summons. Movement and cooldowns stay live.
   g.spawn = () => {}
   for (let p of ps) for (let k of build.split(' ')) take(p, k)
+  for (let p of ps) p.hp = p.max
   let attacks = 0,
     old = g.hurt.bind(g)
   g.hurt = (p, d) => {

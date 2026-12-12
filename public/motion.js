@@ -51,3 +51,25 @@ export class Playback {
     return this.t
   }
 }
+
+// Predict only the short gap between two snapshots. Exponential correction
+// absorbs errors from late input, wall contacts and uneven packet delivery.
+export class LocalMotion {
+  push(time, state) {
+    if (this.time === time) return
+    this.state = state
+    this.time = time
+    this.age = 0
+  }
+  advance(position, dt) {
+    const p = this.state
+    const age = Math.min(0.05, this.age)
+    const step = Math.min(0.05, this.age + dt) - age
+    this.age += dt
+    const correct = 1 - Math.exp(-dt * 32)
+    for (const axis of ['x', 'y', 'z']) {
+      const speed = axis === 'y' && p.ground ? 0 : p['v' + axis] || 0
+      position[axis] += (p[axis] + speed * age - position[axis]) * correct + speed * step
+    }
+  }
+}
