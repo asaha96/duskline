@@ -1012,3 +1012,114 @@ canvas {
     margin: 0.6em 0;
   }
 }
+.exhibit .modelIndex {
+  padding-top: 4vh;
+}
+.exhibit .row {
+  margin: 3vh 0 1.6vh;
+}
+.viewModes,
+.moves {
+  display: flex;
+  gap: 6px;
+  width: min(26vw, 265px);
+}
+.viewModes button {
+  flex: 1;
+  padding: 0 0.4em;
+  font: clamp(12px, 1.14vw, 18px) Cond;
+  height: clamp(30px, 5.6vh, 48px);
+}
+.viewModes button[aria-pressed='true'] {
+  background: #ffc65e;
+  color: #161827;
+}
+.moves {
+  margin-top: 2vh;
+  flex-direction: column;
+  gap: 1px;
+}
+.moves .move {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1em;
+  font: clamp(12px, 1.15vw, 18px) Cond;
+  letter-spacing: 0.09em;
+  text-align: left;
+  border: none;
+  border-left: 2px solid #8e7851;
+  background: linear-gradient(90deg, #39414ab0, transparent);
+  color: #eee7d7;
+  padding: 0 0.8em;
+  height: clamp(28px, 5.6vh, 51px);
+}
+.moves b,
+.moves span {
+  color: #f8c16b;
+}
+.moves span {
+  margin-left: auto;
+  font: 11px sans-serif;
+}
+.moves .move:is(:hover, [aria-pressed='true']) {
+  background: linear-gradient(90deg, #805737, #392e2a20);
+  border-color: #ffce63;
+}
+@media (max-height: 530px) {
+  .exhibit .meta,
+  .exhibit .modelIndex {
+    display: none;
+  }
+  .exhibit h2 {
+    font-size: min(6vw, 9vh);
+  }
+  .exhibit .row button {
+    height: 1.3em;
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  #studio .modelStage {
+    width: 100%;
+    height: 70%;
+  }
+  .exhibit {
+    top: auto;
+    bottom: 3vh;
+    transform: none;
+    width: 90vw;
+    left: 5vw;
+  }
+  .exhibit .modelIndex,
+  .exhibit .meta,
+  .hint {
+    display: none;
+  }
+  .exhibit h2 {
+    font-size: 6vw;
+  }
+  .exhibit .row {
+    position: absolute;
+    right: 0;
+    top: 0;
+    margin: 0;
+  }
+  .viewModes {
+    margin-top: 2vh;
+    width: 90vw;
+  }
+  .moves {
+    width: 90vw;
+    flex-direction: row;
+    margin-top: 1vh;
+  }
+  .moves .move {
+    width: 30vw;
+    justify-content: center;
+    padding: 0.1em;
+  }
+  .moves span,
+  .moves b {
+    display: none;
+  }
+}

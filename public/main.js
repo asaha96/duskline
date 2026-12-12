@@ -7,7 +7,11 @@ let gallery
 function closeGallery() {
   gallery?.dispose()
   gallery = null
-  if (location.hash.startsWith('#model-')) history.replaceState(null, '', location.pathname + location.search)
+  if (location.hash.startsWith('#model-')) {
+    const url = new URL(location.href)
+    for (const k of ['portrait', 'action', 'skill']) url.searchParams.delete(k)
+    history.replaceState(null, '', url.pathname + url.search)
+  }
 }
 document.getElementById('gallery').onclick = () => {
   gallery = openShowcase(h, closeGallery)

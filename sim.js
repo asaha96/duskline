@@ -73,6 +73,7 @@ export class Game {
         ground: true,
         jumps: 1,
         cd: [0, 0, 0, 0, 0],
+        casts: [0, 0, 0, 0, 0],
         buff: {},
         input: {},
         pending: {},
@@ -271,6 +272,7 @@ export class Game {
       [0.31, 0.095, 0.68, 0.44, 0.155, 0.36][h] /
       (1 + 0.25 * (i.spring || 0) + (h === 1 && !p.ground ? 0.35 : 0))
     p.shots++
+    p.casts[0]++
     this.event('shot', from, c, h, m || end, 0, p.id)
     let n = [32, 11, 66, 44, 15, 35][h] * this.power(p, false)
     if (!h && p.shots % (i.power ? 3 : 6) === 0) n *= 2
@@ -376,6 +378,7 @@ export class Game {
         })
     }
     p.cd[k] = hero.kit[k][3]
+    p.casts[k]++
     if (k === 1)
       switch (h) {
         case 0: {
@@ -562,6 +565,7 @@ export class Game {
     if (u.dash && !p.cd[4] && !prev.dash) {
       if (i.rush && i.boots && speed(p) > 12) this.area(p, p, 12, 115, 0xffea82)
       p.cd[4] = 2.2
+      p.casts[4]++
       b.inv = 0.24
       b.dash = 0.18
       p.vx = (x || z ? x : sx) * 35

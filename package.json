@@ -1,6 +1,6 @@
 {
   "name": "duskline",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": "Third-person rooftop co-op roguelike",
   "main": "server.js",
   "scripts": {

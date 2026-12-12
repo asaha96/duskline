@@ -1,6 +1,6 @@
-# Duskline v3
+# Duskline v4
 
-**[Play solo or co-op in your browser](https://asaha96.github.io/duskline/?v=3)** · [Download solo for offline play](https://github.com/asaha96/duskline/releases/latest/download/Duskline-Solo.html) · [Optional LAN server](https://github.com/asaha96/duskline/releases/latest/download/Duskline.cjs)
+**[Play solo or co-op in your browser](https://asaha96.github.io/duskline/?v=4)** · [Download solo for offline play](https://github.com/asaha96/duskline/releases/latest/download/Duskline-Solo.html) · [Optional LAN server](https://github.com/asaha96/duskline/releases/latest/download/Duskline.cjs)
 
 A third-person rooftop roguelike for one to four players. Pick one of six heroes, chain jumps and dashes through nine waves, and build around stackable relics. Beat the Last Conductor at Midnight Exchange to finish the run.
 
@@ -8,7 +8,7 @@ A third-person rooftop roguelike for one to four players. Pick one of six heroes
 
 ## Play online with friends
 
-1. Open the [browser game](https://asaha96.github.io/duskline/?v=3) on desktop and choose **Co-op → Create room**.
+1. Open the [browser game](https://asaha96.github.io/duskline/?v=4) on desktop and choose **Co-op → Create room**.
 2. Choose **Copy link**. Send the link to up to three friends. Opening it joins the lobby directly. You can also type the ten-character code in **Co-op**.
 3. Everyone can select a hero in the lobby. The creator chooses **Start run** after everyone arrives. Each reward screen lasts at most eight seconds. The first card is selected automatically if time expires.
 
@@ -16,9 +16,11 @@ The creator's tab runs the shared simulation. Keep it open and active. Closing, 
 
 ## Explore the cast
 
-Choose **3D Models** on the hero screen. Drag to rotate, scroll to zoom, and choose **Play action** to preview the animation. Use the left and right arrows to cycle through the cast. The gallery uses the same models as combat.
+Choose **3D Models** on the hero screen. Drag to rotate, scroll to zoom, or use the arrow keys to change characters. **Portrait** frames a hero’s face. **Run** loops their stride. Click any of their three ability names to replay the motion from your current angle. Copy the address to share the selected hero and move.
 
-[Watch Vex run](https://asaha96.github.io/duskline/?v=3&action=1#model-4) · [See Rook](https://asaha96.github.io/duskline/#model-1) · [See Kite](https://asaha96.github.io/duskline/#model-5) · [See the Cinder Imp](https://asaha96.github.io/duskline/#model-7) · [See the Last Conductor](https://asaha96.github.io/duskline/#model-12)
+[See Vex up close](https://asaha96.github.io/duskline/?v=4&portrait=1#model-4) · [Watch Kite swing](https://asaha96.github.io/duskline/?v=4&skill=1#model-5) · [Watch Ash use Red Requiem](https://asaha96.github.io/duskline/?v=4&skill=3#model-6) · [Download the motion preview](https://github.com/asaha96/duskline/releases/download/v4.0.0/Duskline-v4.mp4)
+
+All six heroes use procedural face meshes, animated eyelids and expressions, and layered hair that responds to turns and landings. The gallery and combat share the same skeletal animation code. The gallery keeps movement on the platform and shows the poses without combat targets. In a run, the simulation sends cast counters to each player so a missed snapshot does not erase a short action.
 
 ![Kite in the 3D model gallery](docs/kite.png)
 

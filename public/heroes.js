@@ -1,3 +1,5 @@
+import { eyePaint } from './portrait.js'
+import { performanceLayer } from './choreography.js'
 import * as T from './three.module.js'
 import { node, oval, gem, hoop, form, sweep, plate, bake } from './sculpt.js'
 const coal = 0x161823,
@@ -267,7 +269,7 @@ function costume(h, slim) {
   t.scale.set(slim ? 0.645 : h === 2 ? 0.72 : 0.763, slim ? 0.754 : 0.816, slim ? 0.736 : 0.818)
   outfit(t, h)
   if ([0, 5].includes(h)) {
-    const neck = part('Neck', 0, -0.026, slim ? -0.033 : -0.012)
+    const neck = part('Neck', 0, -0.052, slim ? -0.033 : -0.012)
     for (let i = 0; i < 5; i++) {
       const shade = new T.Color(h === 0 ? 0x9e1720 : 0x761228).multiplyScalar(0.77 + 0.09 * i)
       const band = node(neck, 'fold' + i, 0, 0.013 * i, 0)
@@ -522,12 +524,21 @@ export function createHero(h) {
   for (const s of sides) if (b['silk' + s]) ribbons[s] = ribbon(b['silk' + s], h, s)
   g.add(root)
   g.scale.setScalar([1.125, 1.195, 1.242, 1.19, 1.088, 1.17][h])
+  const gaze = new T.Vector2(),
+    eyes = eyePaint(h, gaze)
+  for (const s of sides) b['sclera' + s].material = eyes
+  const actions = performanceLayer(h, b, g, accent[h])
   const capture = locomotion(b, slim),
     pose = new T.Quaternion(),
     euler = new T.Euler()
   let stand = 0,
     wasAir = false,
-    landing = 0,
+    landed = 1,
+    fall = 0,
+    impact = 0,
+    direction = 1,
+    cadence = 1,
+    turn = 0,
     phase = 0,
     run = 0,
     air = 0,
@@ -535,20 +546,20 @@ export function createHero(h) {
     down = 0,
     pull = 0,
     aim = 0,
-    kick = 0,
-    last = null,
     side = 0,
     stride = 1
   function animate(a, t, dt, display = false) {
     const smooth = (x, y, k = 13) => x + (y - x) * (1 - Math.exp(-dt * k))
     const speed = Math.hypot(a.vx, a.vz)
     stand = smooth(stand, display && a.showPose ? 1 : 0, 7)
-    if (last !== null && a.shots !== last) kick = 1
-    last = a.shots
-    kick *= Math.exp(-dt * 8)
-    if (wasAir && a.ground) landing = 1
+    if (wasAir && a.ground) {
+      landed = 0
+      impact = Math.min(1, 0.31 + fall * 0.039)
+    }
     wasAir = !a.ground
-    landing *= Math.exp(-dt * 10)
+    fall = Math.max(0, -a.vy || 0)
+    landed += dt
+    const landing = impact * (landed / 0.082) * Math.exp(1 - landed / 0.082)
     run = smooth(run, a.ground && !a.sliding ? Math.min(1, speed / 7) : 0)
     air = smooth(air, a.ground ? 0 : 1)
     pull = smooth(pull, a.rope ? 1 : 0)
@@ -557,11 +568,22 @@ export function createHero(h) {
     aim = smooth(aim, display ? 0 : 1)
     side = smooth(side, (a.vx * cos(a.yaw) + a.vz * sin(a.yaw)) / Math.max(1, speed))
     stride = smooth(stride, (a.vx * sin(a.yaw) - a.vz * cos(a.yaw)) / Math.max(1, speed))
-    phase = (phase + dt * Math.min(2.47, speed * 0.216) * (stride < -0.15 ? -1 : 1) + 1) % 1
+    if (Math.abs(stride) > 0.39) direction = Math.sign(stride)
+    cadence = smooth(cadence, direction, 16)
+    phase = (phase + dt * Math.min(2.54, speed * 0.228) * cadence + 1) % 1
     const y = capture(t, phase, run)
     const blink = 1 - 0.97 * Math.exp(-Math.pow((((t + h * 0.53) % 3.71) - 1.82) * 22, 2))
-    for (const s of sides) if (b['eye' + s]) b['eye' + s].scale.y = blink
-    const turn = Math.atan2(side * (stride < -0.15 ? -1 : 1), Math.abs(stride) + 0.05) * run
+    // Gaze leads the slow head turn. Most of the movement happens between fixations.
+    const glance = Math.tanh(5 * sin(t * 1.21 + h))
+    gaze.x = smooth(gaze.x, stand * (0.0011 * glance - 0.0014) + side * 0.0012, 28)
+    gaze.y = smooth(gaze.y, 0.00042 * cos(t * 2.17) + 0.0017 * (a.pitch || 0), 24)
+    b.lashes.morphTargetInfluences[0] = 1 - blink
+    for (const s of sides) {
+      for (const mesh of [b['sclera' + s], b['lash' + s], b['lid' + s + ':1'], b['lid' + s + ':-1']])
+        mesh.morphTargetInfluences[0] = 1 - blink
+      b['brow' + s].position.y = 0.0012 * sin(t * 2.3 + s)
+    }
+    turn = smooth(turn, Math.atan2(side * direction, Math.abs(stride) + 0.24) * run * 0.83, 10)
     b.Pelvis.position.y = y - 0.49 * slide - 0.46 * down - 0.056 * landing
     b.Pelvis.rotateY(-turn)
     b.Spine.rotateY(turn * 0.52)
@@ -586,18 +608,13 @@ export function createHero(h) {
       layer(leg, special, 0.38 + 0.4 * air * s + slide * (s === 1 ? 0.96 : -0.45) + down * 0.28, 0, s * 0.102)
       layer(knee, special, -0.75 - air * 0.24 * s + slide * (s === 1 ? 0.56 : -1.13) - down * 0.95, 0, 0)
       layer(b[name + 'Foot'], special, -0.41 * air, 0, 0)
+      leg.rotateZ(side * run * 0.235 * cos(phase * 2 * P) * s)
       knee.rotateX(-landing * 0.46)
       leg.rotateX(landing * 0.23)
       const raised = s === 1 ? 1 : [2, 3, 4].includes(h) ? 0.77 : 0
       const hook = s === -1 ? pull : 0
-      const weight = aim * raised * (0.59 - 0.54 * run) + Math.min(1, kick * 2) * raised + hook
-      layer(
-        arm,
-        weight,
-        0.91 + (a.pitch || 0) * 0.74 + kick * 0.16 + hook * 1.4,
-        -s * 0.13 + (h === 5 ? kick * 0.88 : 0),
-        s * (0.114 + 0.21 * hook),
-      )
+      const weight = aim * raised * (0.59 - 0.54 * run) + hook
+      layer(arm, weight, 0.91 + (a.pitch || 0) * 0.74 + hook * 1.4, -s * 0.13, s * (0.114 + 0.21 * hook))
       layer(elbow, weight, 0.31, -s * 0.11, -s * 0.08)
       if (stand > 0.001) {
         const [x, z, bend, yaw] = poseAngles[h][s === 1 ? 1 : 0]
@@ -617,12 +634,15 @@ export function createHero(h) {
         ribbons[s](t, speed, stand)
       }
     }
+    actions.animate(a, t, dt, layer, { side, run, air, landing, speed, pull, down, stand, slide })
   }
   return {
     g,
     hand: b.LHand,
     animate,
     dispose() {
+      eyes.dispose()
+      actions.dispose()
       dispose()
       for (const s of sides)
         if (ribbons[s]) {

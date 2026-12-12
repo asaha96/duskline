@@ -44,6 +44,37 @@ for (let i = 0; i < 12; i++) {
     const other = twin.g.getObjectByProperty('isSkinnedMesh', true)
     assert.equal(body.geometry, other.geometry)
     assert.notEqual(body.skeleton.bones[0], other.skeleton.bones[0])
+    const hair = m.g.getObjectByName('hair')
+    assert.equal(hair.morphTargetInfluences.length, 3)
+    assert.notEqual(hair.morphTargetInfluences, twin.g.getObjectByName('hair').morphTargetInfluences)
+    // Drive the same counter snapshots used by the live and gallery clients.
+    // A held packet must complete the move without restarting it each frame.
+    const joints = ['LUpperArm', 'RUpperArm', 'RThigh', 'Spine', 'Pelvis'].map((k) => m.g.getObjectByName(k))
+    const signatures = new Set()
+    const casts = [0, 0, 0, 0, 0]
+    const state = { ground: true, hp: 100, vx: 0, vy: 0, vz: 0, yaw: 0, casts }
+    m.animate(state, 0, 1 / 60)
+    for (const k of [1, 2, 3, 4, 0]) {
+      casts[k]++
+      const sample = []
+      let largest = 0
+      for (let f = 1; f <= 210; f++) {
+        const prev = joints.map((b) => b.quaternion.clone())
+        m.animate(state, f / 60, 1 / 60)
+        joints.forEach((b, j) => {
+          largest = Math.max(largest, prev[j].angleTo(b.quaternion))
+          if (f % 9 === 0 && f <= 60) sample.push(...b.quaternion.toArray().map((n) => n.toFixed(2)))
+        })
+        assert(hair.morphTargetInfluences.every(Number.isFinite))
+      }
+      assert(largest < 0.91, 'Abrupt pose change for hero ' + i + ', slot ' + k + ' (' + largest + ')')
+      signatures.add(sample.join(','))
+      assert(!m.g.children.some((v) => v.material?.isShaderMaterial && v.visible), 'trail did not settle')
+    }
+    assert.equal(signatures.size, 5)
+    m.animate(state, 1.82 - i * 0.53, 1 / 60)
+    assert(m.g.getObjectByName('lashes').morphTargetInfluences[0] > 0.93)
+    assert.equal(twin.g.getObjectByName('lashes').morphTargetInfluences[0], 0)
     twin.dispose()
   }
   let triangles = 0
@@ -85,4 +116,4 @@ for (let i = 0; i < 12; i++) {
   assert(changed, 'missing animation on model ' + i)
   m.dispose?.()
 }
-console.log('PASS · 12 animated models and mesh geometry')
+console.log('PASS · 12 animated models, 18 ability poses, primary attacks, dashes and independent face rigs')

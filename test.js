@@ -20,6 +20,7 @@ for (let h = 0; h < 6; h++) {
     g.next()
     p.input = { [k]: true }
     advance(g, 1)
+    assert.equal(g.snapshot().ps[0].casts[k], 1, 'reported skill use')
     assert(p.cd[k] > 0 || (h === 5 && k === 1 && p.kills > 0), heroes[h].name + ' ability ' + k)
     if (h === 4 && k === 1) {
       advance(g, 20)
