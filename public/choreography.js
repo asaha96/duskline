@@ -111,6 +111,9 @@ export function performanceLayer(h, b, g, color) {
     target = 0,
     hurt = 1,
     hp
+  let swim = 0,
+    stroke = 0,
+    turnLoad = 0
   let slot = 0,
     age = 10,
     dash = 10,
@@ -146,14 +149,15 @@ export function performanceLayer(h, b, g, color) {
     const spin = clamp(angleDelta(yaw ?? a.yaw, a.yaw) / max(0.001, dt) / 5)
     yaw = a.yaw
     bank = damp(bank, spin, 9)
-    if (a.hp < hp) hurt = 0
+    if (a.hp < hp && !a.submerged) hurt = 0
     hp = a.hp
     hurt = hp > 0 ? hurt + dt : 2
     const flinch = pulse(hurt, 0.045, 0.052, 0.28) * (1 - down)
     const evade = pulse(dash, 0.067, 0.14, 0.42) * (1 - down)
     const recoil = pulse(fire, 0.042, 0.054, h === 5 ? 0.36 : 0.23) * (1 - down)
     const rise = clamp(a.vy * 0.061 || 0)
-    const flight = air * (1 - down)
+    swim = damp(swim, a.swim && a.hp > 0 ? 1 : 0, 10)
+    const flight = air * (1 - down) * (1 - swim)
     const swingPhase = t * 4.6
     const w = (s, r, hold, end) => (s === slot ? pulse(age, r, hold, end) * (1 - down) : 0)
     let a1 = w(1, 0.13, 0.3, 0.63),
@@ -419,6 +423,42 @@ export function performanceLayer(h, b, g, color) {
     for (const s of [-1, 1]) {
       b['brow' + s].position.y += 0.0018 * flinch - 0.0022 * trail + 0.0009 * s * stand * cos(t * 1.53)
     }
+    // The shoulders roll into each pull, with the recovery arm above the water.
+    // Casting releases the hands independently from the hips and flutter kick.
+    if (swim > 0.001) {
+      const drive = min(1, speed * 0.15)
+      stroke += dt * (3.2 + drive * 3.7)
+      const w = swim * (1 - down),
+        reach = w * (1 - max(ready, a1, a2, a3, evade))
+      const pitch = w * (0.23 + drive * 0.79 - rise * 0.34)
+      b.Pelvis.position.y += w * (0.17 + 0.09 * drive + 0.025 * sin(2 * stroke))
+      b.Pelvis.rotateX(-pitch)
+      b.Spine2.rotateZ(0.23 * reach * sin(stroke))
+      b.Head.rotateX(pitch * 0.73)
+      for (const s of [-1, 1]) {
+        const u = stroke + (s === 1 ? 0 : PI)
+        const recovery = max(0, cos(u))
+        const pull = sin(u)
+        arm(
+          s,
+          reach,
+          0.56 + drive * (0.65 + pull * 1.45),
+          0.91 + 0.37 * recovery,
+          0.48 + recovery * 0.85,
+          -0.32 * pull,
+        )
+        leg(s, w, 0.12 + 0.26 * cos(u * 3), -0.29 - 0.23 * sin(u * 3), 0.11, -0.52)
+      }
+    }
+    // Plant the outside leg on direction changes. Let the chest lead the hips
+    // out of the turn and follow the shot back to the sightline.
+    turnLoad = damp(turnLoad, bank * run + side * 0.38 * run, 7)
+    b.Pelvis.rotateZ(-0.09 * turnLoad)
+    b.Spine2.rotateY(-0.115 * turnLoad)
+    b.Head.rotateY(0.08 * turnLoad)
+    b.Pelvis.position.y -= 0.042 * Math.abs(turnLoad)
+    b.Spine.rotateX(0.048 * kick * (1 - down))
+    b.Spine2.rotateX(-0.035 * kick * (1 - down))
     // A short, frame-rate independent follow-through on every joint also blends
     // interruptions such as firing during a landing or chaining a second cast.
     settle(dt)

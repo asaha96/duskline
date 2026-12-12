@@ -31,7 +31,7 @@ function dermalField() {
   }
   for (let i = 0; i < 17500; i++) pit(0.77 + random() * 1.6, 0)
   for (let i = 0; i < 690; i++) pit(3 + random() * 18, 2)
-  for (let i = 0; i < 200; i++) pit(0.9 + random() ** 3 * 6, 3)
+  for (let i = 0; i < 305; i++) pit(0.9 + random() ** 3 * 6, 3)
   for (let i = 0; i < height.length; i++) {
     data[4 * i] = 128 + Math.round(69 * (height[(i + 1) % height.length] - height[i]))
     data[4 * i + 1] = 128 + Math.round(69 * (height[(i + n) % height.length] - height[i]))
@@ -65,16 +65,24 @@ skin.onBeforeCompile = (shader) => {
     vec2 cheek=(plane-vec2(.044,.042))*vec2(34.,71.);
     float blush=exp(-dot(cheek,cheek));
     float oil=exp(-plane.x*plane.x*3600.)+.47*smoothstep(.09,.14,plane.y);
-    float speck=blush*blood.a;
+    float bridge=exp(-dot((plane-vec2(.015,.045))*vec2(42.,65.),(plane-vec2(.015,.045))*vec2(42.,65.)));
+    float speck=(blush+.62*bridge)*blood.a;
+    vec4 fine=texture2D(field,uvSkin*1.81);
+    float zone=exp(-pow(abs(plane.y-.051)*39.,2.));
+    float sunspot=smoothstep(.17,.56,fine.a)*zone;
+    float jaw=smoothstep(.018,.055,-plane.y);
+    diffuseColor.rgb*=vec3(1.,.985,.972)-vec3(.25,.38,.42)*sunspot;
+    diffuseColor.rgb*=1.+.042*(fine.b-.39)-.13*jaw;
+    diffuseColor.rgb+=vec3(.007,.002,.001)*blush;
     diffuseColor.rgb*=vec3(1.0,.98,.975)+(cell.b-.39)*vec3(.081,-.029,-.053);
-    diffuseColor.rgb*=1.-.11*(blood.b-.4)-.51*speck-.15*cell.a;
+    diffuseColor.rgb*=1.-.11*(blood.b-.4)-.64*speck-.15*cell.a;
   `,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `
     #include <roughnessmap_fragment>
-    roughnessFactor=clamp(.62-.135*oil+.065*cell.b-.056*blush,.435,.73);
+    roughnessFactor=clamp(.565-.082*oil+.082*cell.b-.023*blush,.46,.69);
   `,
       )
       .replace(
@@ -84,9 +92,9 @@ skin.onBeforeCompile = (shader) => {
     vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
     vec2 du=dFdx(uvSkin),dv=dFdy(uvSkin);
     vec3 tx=dx*dv.y-dy*du.y, ty=dy*du.x-dx*dv.x;
-    vec2 slope=cell.rg-vec2(.502);
+    vec2 slope=cell.rg-vec2(.502)+.42*(fine.rg-vec2(.502));
     float scale=sign(du.x*dv.y-du.y*dv.x)*inversesqrt(max(1.e-24,max(dot(tx,tx),dot(ty,ty))));
-    normal=normalize(normal+scale*.22*(tx*slope.x+ty*slope.y));
+    normal=normalize(normal+scale*.27*(tx*slope.x+ty*slope.y));
   `,
       )
       .replace(
@@ -94,7 +102,10 @@ skin.onBeforeCompile = (shader) => {
         `
     float facing=saturate(dot(normal,normalize(vViewPosition)));
     float edge=pow(1.-facing,2.);
-    vec3 wrap=vec3(.117,.047,.035)+edge*vec3(.29,.12,.086);
+    vec3 wrap=vec3(.087,.033,.028)+edge*vec3(.27,.107,.072);
+    float scatter=pow(1.-abs(dot(normal,normalize(vec3(.72,.47,.48)))),3.);
+    outgoingLight+=diffuseColor.rgb*vec3(.145,.051,.025)*scatter;
+    outgoingLight*=1.-.11*smoothstep(.053,.083,plane.x);
     outgoingLight+=diffuseColor.rgb*(wrap+vec3(.037,.004,.002)*blush);
     outgoingLight+=vec3(.095,.062,.045)*edge*edge;
     #include <opaque_fragment>

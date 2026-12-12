@@ -96,19 +96,29 @@ console.log('PASS · room isolation, host migration, solo pause and resume')
   assert.equal(q.autoPick, auto)
   assert.deepEqual(p.items, { [manual]: 1 })
   clear()
+  assert.equal(g.state, 'travel')
+  assert.equal(a.last.draftMs, 2250)
+  now += 2250
+  host.tick()
+  assert.equal(g.wave, 3)
+  clear()
+  now += 2250
+  host.tick()
+  assert.equal(g.wave, 4)
+  clear()
   act(a, 'pick', { key: p.choice[0] })
   act(b, 'pick', { key: q.choice[1] })
   host.tick()
-  assert.equal(g.wave, 3)
+  assert.equal(g.wave, 5)
   assert.equal(q.autoPick, null)
   act(b, 'leave')
   clear()
   now += 5000
   host.tick()
-  assert.equal(g.wave, 4)
+  assert.equal(g.wave, 6)
   assert.equal(
     Object.values(p.items).reduce((a, b) => a + b),
-    3,
+    2,
   )
   console.log('PASS · five-second deadline, early picks, late picks, disconnects and next-wave reset')
 }

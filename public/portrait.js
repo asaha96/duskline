@@ -1,3 +1,22 @@
+import { shadows } from './occlusion.js'
+
+// Integrate Blender's hemisphere samples across neighboring skin vertices.
+// The warm channel carries further through thin skin along a contact edge.
+function indirect(h, u, v, tone) {
+  const x = (u - 0.25) * 128,
+    y = v * 94
+  if (x <= 0 || x >= 64) return
+  const col = Math.floor(x),
+    row = Math.min(93, Math.floor(y)),
+    k = row * 65 + col
+  const read = (i) => '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'.indexOf(shadows[h][i])
+  const mix = (i) => read(i) * (1 - (x - col)) + read(i + 1) * (x - col)
+  const occlusion = (mix(k) * (1 - (y - row)) + mix(k + 65) * (y - row)) / 60
+  const falloff = occlusion * Math.min(1, x / 4, (64 - x) / 4)
+  tone.r *= 1 - 0.43 * falloff
+  tone.g *= 1 - 0.57 * falloff
+  tone.b *= 1 - 0.54 * falloff
+}
 import { skin } from './dermis.js'
 import * as T from './three.module.js'
 import { oval, hoop, sweep, gem, bake } from './sculpt.js'
@@ -9,11 +28,11 @@ const c = (hex) => new T.Color(hex)
 const traits = [
   // complexion, jaw breadth, cheek width, eye spacing, aperture, nose, iris, brow, lip
   [0xc08361, 0.069, 0.087, 0.035, 0.0071, 1.16, 0x9c5f23, 0x241415, 0x90423b],
-  [0xa66041, 0.055, 0.083, 0.035, 0.0092, 1.15, 0x278375, 0x21131d, 0x872e37],
+  [0xa66041, 0.055, 0.083, 0.035, 0.0092, 1.15, 0x326959, 0x21131d, 0x872e37],
   [0x804f37, 0.076, 0.093, 0.036, 0.0078, 1.32, 0x774729, 0x180f15, 0x672c27],
-  [0xe9aa8a, 0.053, 0.082, 0.034, 0.009, 0.93, 0x6d55b7, 0x412944, 0xad3751],
+  [0xe9aa8a, 0.055, 0.082, 0.034, 0.009, 0.93, 0x514969, 0x412944, 0x9e424b],
   [0xc68157, 0.061, 0.083, 0.034, 0.0082, 1, 0x417c72, 0x21191f, 0x954e3a],
-  [0xe3a17a, 0.058, 0.085, 0.035, 0.0074, 0.9, 0x984526, 0x38151b, 0x9f1e39],
+  [0xe3a17a, 0.058, 0.085, 0.035, 0.0074, 0.9, 0x824622, 0x38151b, 0x9f1e39],
 ]
 // Continuous Hermite interpolation prevents hard horizontal lines in the cheeks.
 function sample(rows, y, k) {
@@ -73,7 +92,7 @@ function surface(parent, name, cols, rows, material, fn, blink = false) {
 // A separate gaze uniform per instance allows two players of the same class
 // to look in different directions while sharing the compiled shader.
 export function eyePaint(h, look) {
-  const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.49 })
+  const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.36 })
   m.onBeforeCompile = (shader) => {
     shader.uniforms.look = { value: look }
     shader.uniforms.iris = { value: c(traits[h][6]) }
@@ -93,12 +112,18 @@ export function eyePaint(h, look) {
     float r=length(p),angle=atan(p.y,p.x);
     float fibers=.5*sin(49.*angle+cos(19.*angle)+5.*r)+.27*sin(121.*angle+sin(angle*25.)+7.*r);
     float fade=1.-smoothstep(.035,.21,fwidth(p.x));
-    vec3 color=iris*(.83-.48*p.y+.34*fibers*fade);
+    float crown=exp(-45.*abs(.54+.06*fibers-r));
+    vec3 color=iris*(.64-.39*p.y+.4*fibers*fade+.24*crown);
+    color*=1.-.45*smoothstep(.21,.84,p.y);
+    color+=vec3(.11,.075,.036)*smoothstep(.17,.67,-p.y)*fade;
     color+=vec3(.122,.062,.014)*exp(-abs(.49-r)*14.)*(.7+.43*fibers);
     color=mix(color,vec3(.009,.005,.014),smoothstep(.75,1.,r));
-    color=mix(vec3(.003,.002,.006),color,smoothstep(.365,.423,r));
+    color=mix(vec3(.003,.002,.006),color,smoothstep(.4,.452,r));
     diffuseColor.rgb=mix(color,diffuseColor.rgb,smoothstep(.94,1.03,r));
-    vec2 reflectPos=p-vec2(.35,.30);
+    vec2 reflectPos=p-vec2(.33,.25);
+    float wet=exp(-pow(abs(r-1.12)*5.,2.))*(.5-.5*p.y);
+    diffuseColor.rgb+=vec3(.037,.047,.055)*wet;
+    diffuseColor.rgb+=vec3(.39,.46,.57)*exp(-abs(p.y-.31+.19*p.x*p.x)*23.)*exp(-p.x*p.x*1.86);
     diffuseColor.rgb+=vec3(.19,.22,.25)*exp(-dot(reflectPos,reflectPos)*6.);
     diffuseColor.rgb+=vec3(2.2,2.4,2.55)*(1.-smoothstep(.08,.175,length(reflectPos*vec2(.81,1.36))));
     diffuseColor.rgb+=.46*(1.-smoothstep(.02,.12,length(p+vec2(.48,.31))));
@@ -135,7 +160,7 @@ export function sculptHead(h, slim, trim) {
     [0.2, 0.001, 0.009, 0.01],
   ]
   const eyeline = 0.067
-  const half = slim ? 0.0162 : 0.0157
+  const half = slim ? 0.01565 : 0.0155
   function depth(x, y) {
     const a = abs(x),
       width = sample(profile, y, 1),
@@ -149,10 +174,10 @@ export function sculptHead(h, slim, trim) {
         0.016 * bell(x, 0.0105) * bell(y - 0.027, 0.009) +
         0.0116 * bell(a - 0.011 * nose ** 0.45, 0.0058) * bell(y - 0.022, 0.0066) +
         0.0039 * bell(x, 0.0036) * bell(y - 0.017, 0.004))
-    const orbit = 0.0073 * bell(a - space, 0.024) * bell(y - 0.07, 0.014)
+    const orbit = 0.00635 * bell(a - space, 0.024) * bell(y - 0.07, 0.014)
     const ridge = 0.0048 * bell(a - 0.036, 0.028) * bell(y - 0.088, 0.011)
-    const cheekbone = 0.0051 * bell(a - 0.049, 0.02) * bell(y - 0.047, 0.025)
-    const fold = 0.00185 * bell(a - 0.017 + 0.39 * (y - 0.018), 0.004) * bell(y - 0.014, 0.017)
+    const cheekbone = 0.0044 * bell(a - 0.049, 0.02) * bell(y - 0.047, 0.025)
+    const fold = 0.0012 * bell(a - 0.017 + 0.39 * (y - 0.018), 0.004) * bell(y - 0.014, 0.017)
     const chinPad = 0.006 * bell(x, 0.02) * bell(y - chin - 0.014, 0.011)
     const muzzle = 0.0085 * bell(x, 0.029) * bell(y, 0.015)
     const groove = 0.0021 * bell(x, 0.0035) * bell(y - 0.011, 0.008)
@@ -160,11 +185,22 @@ export function sculptHead(h, slim, trim) {
     const hollow = 0.0028 * bell(a - 0.054, 0.018) * bell(y - 0.009, 0.024)
     const lower = 0.0029 * bell(x, 0.018) * bell(y + 0.016, 0.005)
     const philtrum = 0.00145 * bell(a - 0.004, 0.0028) * bell(y - 0.009, 0.006)
+    const infraorbital =
+      (0.0015 + 0.00028 * sin(x * 95)) *
+      bell(a - space, 0.015) *
+      bell(y - 0.056 + 0.003 * cos(84 * x), 0.0041)
+    const browArch = 0.0022 * bell(a - 0.024, 0.021) * bell(y - 0.087, 0.014)
+    const nasalPlane = 0.0028 * bell(x, 0.014) * bell(y - 0.046, 0.021)
+    const lipCorner = 0.00096 * bell(a - 0.025, 0.004) * bell(y + 0.003, 0.006)
     const wing = 0.0017 * bell(a - 0.017, 0.003) * bell(y - 0.022, 0.006)
     return (
       lo +
       (hi - lo) * 0.5 * (1 - weight ** 0.85) +
-      (trough +
+      (trough -
+        infraorbital -
+        browArch -
+        nasalPlane +
+        lipCorner +
         hollow +
         lower +
         wing -
@@ -180,7 +216,7 @@ export function sculptHead(h, slim, trim) {
         smooth(weight, 0.13, 0.52)
     )
   }
-  surface(group, 'complexion', 216, 168, skin, (u, v) => {
+  surface(group, 'complexion', 256, 188, skin, (u, v) => {
     const y = chin + (0.2 - chin) * v,
       angle = (u - 0.5) * 2 * PI,
       x = sample(profile, y, 1) * sin(angle),
@@ -194,7 +230,11 @@ export function sculptHead(h, slim, trim) {
       const under = bell(a - space, 0.022) * bell(y - 0.061, 0.008)
       const socket = bell(a - space, 0.025) * bell(y - 0.076, 0.011)
       const cheekTint = bell(a - 0.049, 0.024) * bell(y - 0.039, 0.016)
-      tone.lerp(lip, 0.215 * cheekTint + 0.14 * bell(x, 0.017) * bell(y - 0.024, 0.009))
+      const temple = bell(a - 0.062, 0.016) * bell(y - 0.078, 0.037)
+      const smile = bell(a - 0.02 + 0.36 * (y - 0.014), 0.0056) * bell(y - 0.012, 0.017)
+      const alar = bell(a - 0.016, 0.005) * bell(y - 0.021, 0.006)
+      tone.lerp(shadow, 0.17 * temple + 0.083 * smile + 0.23 * alar)
+      tone.lerp(lip, 0.265 * cheekTint + 0.14 * bell(x, 0.017) * bell(y - 0.024, 0.009))
       tone.lerp(
         shadow,
         0.178 * under + (slim ? 0.297 : 0.18) * socket + 0.36 * bell(x, 0.014) * bell(y - 0.016, 0.004),
@@ -215,7 +255,8 @@ export function sculptHead(h, slim, trim) {
         0.23 * bell(x, 0.018) * bell(y + 0.013, 0.004) +
           0.15 * bell(a - 0.022, 0.004) * bell(y + 0.003, 0.004),
       )
-      tone.multiplyScalar(1 - 0.23 * smooth(y, 0.106, 0.155) - 0.1 * smooth(a, 0.058, 0.085))
+      indirect(h, u, v, tone)
+      tone.multiplyScalar(1 - 0.14 * smooth(y, 0.106, 0.155) - 0.07 * smooth(a, 0.058, 0.085))
     }
     if (h === 2) {
       const hairline = 0.146 - 0.072 * (a / 0.094) ** 2 + 0.003 * cos(190 * x)
@@ -276,7 +317,7 @@ export function sculptHead(h, slim, trim) {
     closedLash = []
   const mouth = [0.026, 0.025, 0.028, 0.025, 0.025, 0.024][h]
   const seamAt = (x, t) =>
-    -0.003 +
+    -0.0018 +
     [0.0004, 0.003, -0.002, 0.001, 0.004, -0.0004][h] * t * t -
     0.0009 * bell(x, 0.005) +
     (0.0011 * x) / mouth
@@ -306,15 +347,16 @@ export function sculptHead(h, slim, trim) {
           t = abs(x) / mouth
         const seam = seamAt(x, t) - (sign < 0 ? 0.0047 * f * (1 - t * t) : 0)
         const width =
-          (sign > 0 ? 0.0055 + 0.0027 * bell(abs(x) - 0.006, 0.004) : 0.0083) *
+          (sign > 0 ? 0.0057 + 0.0021 * bell(abs(x) - 0.006, 0.004) : 0.0083) *
           (h === 1 || h === 2 ? 1.23 : 1)
         const y = seam + sign * width * v * (1 - t * t)
         const tone = lip
           .clone()
           .lerp(base, h === 0 || h === 2 ? 0.46 : 0.08)
           .lerp(shadow, 0.83 * (1 - smooth(v, 0, 0.31)))
-          .lerp(base, 0.75 * smooth(v, 0.61, 1))
-        if (sign < 0) tone.multiplyScalar(1.28 + 0.46 * bell(x, 0.009) * bell(v - 0.54, 0.19))
+          .lerp(base, 0.96 * smooth(v, 0.46, 1))
+        tone.multiplyScalar(0.985 + 0.061 * sin(x * 2340 + v * 2.8) + 0.036 * sin(x * 4800 - v))
+        if (sign < 0) tone.multiplyScalar(1.21 + 0.46 * bell(x, 0.009) * bell(v - 0.54, 0.19))
         tone.multiplyScalar(1 + 0.067 * sin(u * 121 + v * 3))
         return [x, y, depth(x, y) - 0.0004 - (0.0021 * (1 - v) + 0.0037 * sin(PI * v)) * (1 - t * t), tone]
       },
@@ -348,7 +390,7 @@ export function sculptHead(h, slim, trim) {
         x = s * (space + half * t),
         round = max(0, 1 - t * t) ** 0.76 * (1 - 0.094 * t)
       const line = eyeline + [0.00045, 0.0018, -0.0006, 0.0015, 0.0012, 0.00235][h] * t - 0.0008 * t * t
-      const y = line + 1.16 * height * round * ((v - 0.4) * (1 - f) - 0.185 * f)
+      const y = line + 1.035 * height * round * ((v - 0.4) * (1 - f) - 0.185 * f)
       const offset = (0.00038 + 0.0039 * round * (0.66 + 0.34 * sin(v * PI))) * (1 - 0.63 * f)
       return [x, y, offset]
     }
@@ -366,7 +408,7 @@ export function sculptHead(h, slim, trim) {
           depth(x, y) - d,
           c(0xf7e9dc)
             .lerp(lip, 0.56 * bell(u, 0.11))
-            .multiplyScalar(0.74 - 0.41 * v ** 3 - 0.31 * (u * 2 - 1) ** 4),
+            .multiplyScalar(0.81 - 0.54 * v ** 3 - 0.31 * (u * 2 - 1) ** 4),
         ]
       },
       true,
@@ -413,8 +455,8 @@ export function sculptHead(h, slim, trim) {
       },
       true,
     )
-    for (let j = 0; j < (slim ? 24 : 14); j++) {
-      const u = 0.3 + j * (slim ? 0.029 : 0.049)
+    for (let j = 0; j < (slim ? 32 : 17); j++) {
+      const u = 0.3 + j * (slim ? 0.022 : 0.042)
       const len = (0.0014 + u * (slim ? 0.0046 : 0.0024)) * (0.82 + 0.27 * sin(j * 9.23))
       // Lash fans share the lid's exact morph motion.
       for (const f of [0, 1]) {
@@ -428,11 +470,30 @@ export function sculptHead(h, slim, trim) {
           yy,
           depth(xx, yy) - dd - 0.00084,
           xx + s * len * u,
-          yy + len * (0.67 - f),
+          yy + len * (0.78 - f),
           depth(xx, yy) - dd - 0.003,
         )
       }
     }
+    // Hair-thin meniscus in the lower lid follows the blink shape.
+    surface(
+      group,
+      'rim' + s,
+      46,
+      3,
+      matte,
+      (u, v, f) => {
+        const [x, y, d] = eye(u, 0, f)
+        const line = y - 0.00068 * v * sin(PI * u)
+        return [
+          x,
+          line,
+          depth(x, line) - d - 0.00018,
+          base.clone().lerp(c(0xffe0d3), (0.1 + 0.53 * bell(u - 0.48, 0.24)) * (1 - v)),
+        ]
+      },
+      true,
+    )
     const browMesh = surface(group, 'brow' + s, 40, 6, matte, (u, v) => {
       const x = s * (0.013 + 0.051 * u),
         arc = sin(PI * u ** 1.45)

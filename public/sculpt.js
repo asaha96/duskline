@@ -11,13 +11,13 @@ export const node = (parent, name, x = 0, y = 0, z = 0) => {
 }
 const paint = new T.MeshPhongMaterial({
   vertexColors: true,
-  specular: 0x383342,
-  shininess: 38,
+  specular: 0x27212a,
+  shininess: 29,
   side: T.DoubleSide,
 })
 const light = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
-const sphere = new T.SphereGeometry(1, 18, 12),
-  bead = new T.SphereGeometry(1, 10, 7),
+const sphere = new T.SphereGeometry(1, 26, 18),
+  bead = new T.SphereGeometry(1, 14, 10),
   jewel = new T.OctahedronGeometry(1)
 function put(parent, geo, color, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0, lit = false) {
   const part = new T.Mesh(geo, lit ? light : paint)

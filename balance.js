@@ -4,12 +4,9 @@ Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 const { Game, player, take } = await import('./sim.js')
 const { heroes } = await import('./public/data.js')
 export const builds = {
-  marksman:
-    'powder powder powder powder spring spring spring spring crit crit crit crit wire wire heart heart fang fang boots power ghost comet rush storm',
-  acrobat:
-    'boots boots boots star star star haste haste haste haste bomb bomb bomb powder powder glass glass shell fang power rush storm nova ghost',
-  circuit:
-    'wire wire wire haste haste haste haste glass glass glass glass powder powder powder powder heart heart fang boots power nova storm comet rush',
+  marksman: 'powder powder spring spring crit power ghost comet',
+  acrobat: 'boots star star haste bomb power rush storm',
+  circuit: 'wire wire haste glass glass power nova storm',
 }
 function fight(h, build, n, crowd) {
   let ps = Array.from({ length: n }, (_, i) => player(i + 1, h))
@@ -28,6 +25,7 @@ function fight(h, build, n, crowd) {
   for (let p of ps) for (let k of build.split(' ')) take(p, k)
   for (let p of ps) p.hp = p.max
   let attacks = 0,
+    prevPulse = 0,
     old = g.hurt.bind(g)
   g.hurt = (p, d) => {
     old(p, d)
@@ -35,6 +33,11 @@ function fight(h, build, n, crowd) {
   }
   for (let f = 0; f < 60 * 100 && g.state === 'play'; f++) {
     for (let p of ps) {
+      const seal = g.mission.beacons[ps.indexOf(p) % g.mission.beacons.length]
+      if (seal) {
+        p.input = { w: true, jump: true, yaw: Math.atan2(seal.x - p.x, p.z - seal.z), pitch: 0 }
+        continue
+      }
       let m = g.near(p)[0]
       if (!m) break
       let dx = m.x - p.x,
@@ -54,7 +57,8 @@ function fight(h, build, n, crowd) {
     }
     g.step(1 / 60)
     g.events.length = 0
-    attacks = boss.pulse
+    attacks += boss.pulse !== prevPulse && boss.pulse > 0 ? 1 : 0
+    prevPulse = boss.pulse
   }
   return [g.time, ps.reduce((t, p) => t + p.taken, 0) / n, ps.reduce((t, p) => t + p.heal, 0) / n, attacks]
 }

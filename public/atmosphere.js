@@ -1,3 +1,4 @@
+import { sea } from './tide.js'
 import * as T from './three.module.js'
 const PI = Math.PI
 // The host supplies water height and the actual hit zones. Rain and waves are cosmetic.
@@ -9,28 +10,7 @@ export function atmosphere(group, weather) {
     return mesh
   }
   let tide, rain
-  if (weather === 'flood') {
-    tide = add(
-      new T.Mesh(
-        new T.PlaneGeometry(118, 118),
-        new T.ShaderMaterial({
-          transparent: true,
-          depthWrite: false,
-          uniforms: { time: { value: 0 } },
-          vertexShader: `varying vec2 v;void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-          fragmentShader: `varying vec2 v;uniform float time;
-      void main(){
-        float w=sin(1.3*v.y+time*1.7+sin(v.x*.41))+sin(v.x*.54-v.y*1.9+time*2.4)+sin(v.x*.84+time*.7);
-        vec3 col=mix(vec3(.01,.14,.24),vec3(.045,.58,.63),.46+w*.14);
-        col+=.54*smoothstep(2.12,2.59,w);
-        gl_FragColor=vec4(col,.56);
-        #include <colorspace_fragment>
-      }`,
-        }),
-      ),
-    )
-    tide.rotation.x = -PI / 2
-  }
+  if (weather === 'flood') tide = add(sea())
   if (weather === 'acid' || weather === 'storm') {
     const a = []
     for (let j = 0; j < 1300; j++) {
@@ -55,9 +35,14 @@ export function atmosphere(group, weather) {
     rain.frustumCulled = false
   }
   return {
-    draw(time, mission, player, dt) {
+    draw(time, mission, player, dt, squad) {
       if (tide) {
         tide.position.y = mission.water
+        tide.material.uniforms.wakes.value.forEach((v, i) => {
+          const a = squad[i]
+          if (a && a.hp > 0 && Math.abs(a.y + 1.27 - mission.water) < 0.62) v.set(a.x, a.z, a.vx, a.vz)
+          else v.set(999, 999, 0, 0)
+        })
         tide.visible = mission.water > 0.06
         tide.material.uniforms.time.value = time
       }

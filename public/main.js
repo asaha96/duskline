@@ -1,6 +1,7 @@
+import { dispatches } from './dialogue.js'
 import { opening, endCredits } from './overture.js'
 import { conductor } from './score.js'
-import { levels, isPower, drops, guardians, missionText, weatherNames } from './campaign.js'
+import { levels, route, phases, isPower, drops, guardians, missionText, weatherNames } from './campaign.js'
 import { lineup } from './lineup.js'
 import { DRAFT_MS, heroes, keys, loot, items, fusions, districts } from './data.js'
 import { icon } from './icons.js'
@@ -89,6 +90,40 @@ function sound(freq = 270, duration = 0.1, vol = 0.04, end = 60, type = 'triangl
   o.start()
   o.stop(t + duration)
 }
+let narration,
+  voiceRequest = 0,
+  voiceEnabled = localStorage.narration !== 'off'
+function silence() {
+  voiceRequest++
+  narration?.stop()
+  narration = null
+}
+async function speak(i) {
+  silence()
+  if (!audio || muted || !voiceEnabled || document.hidden) return
+  const request = voiceRequest
+  try {
+    const data = Uint8Array.from(atob(dispatches[i]), (c) => c.charCodeAt(0))
+    const buffer = await audio.decodeAudioData(data.buffer)
+    if (request !== voiceRequest) return
+    const src = audio.createBufferSource(),
+      gain = audio.createGain()
+    gain.gain.value = 0.63
+    src.buffer = buffer
+    src.connect(gain)
+    gain.connect(audio.destination)
+    src.start()
+    narration = src
+    src.onended = () => {
+      if (narration === src) narration = null
+    }
+  } catch {
+    /* Written dispatches remain available without an MP3 decoder. */
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) silence()
+})
 function unlock() {
   if (!audio) audio = new AudioContext()
   if (audio.state === 'suspended') audio.resume()
@@ -103,7 +138,7 @@ function unlock() {
             ? game.ms.some((m) => m.type === 'boss')
               ? 'boss'
               : 'chase'
-            : view === 'draft'
+            : ['draft', 'travel'].includes(view)
               ? 'bridge'
               : 'intro',
   )
@@ -191,6 +226,7 @@ openModelLink()
 window.addEventListener('hashchange', openModelLink)
 function toggleSound() {
   muted = !muted
+  if (muted) silence()
   localStorage.mute = muted
   updateSound()
   sound()
@@ -229,7 +265,7 @@ const controls =
 $('guide').onclick = () =>
   panel(
     'How to play',
-    'Cross five districts and 25 levels. Touch gold beams in relay runs, hunt marked elites, or survive until time expires. Defeat each guardian and its crew every fifth level. Choose an upgrade within five seconds.' +
+    'Cross five districts and 25 levels. Touch gold beams in relay runs, hunt marked elites, or survive until time expires. Defeat each guardian and its crew every fifth level. Stay near the tram to escort it. Hold gold circles to capture them. Dive with C and surface with Space. Swim through gold seals to break guardian shields. Eight upgrade stops give you five seconds each.' +
       controls +
       '<p>Hit a boss’s gold weak point for a critical. Green drops heal, amber doubles primary damage and purple doubles skill damage. Use glowing pads for height. Dodge red rings or jump over them. Stand within 5 m of a downed ally for 2 seconds to revive them.</p>' +
       btn('close', 'Got it', 'gold'),
@@ -242,6 +278,7 @@ function prefs() {
     '"><span id="value">' +
     sens.toFixed(2) +
     '</span></div><div class="row">' +
+    btn('voice', voiceEnabled ? 'Voice on' : 'Voice off', 'outline') +
     btn('sound', muted ? 'Sound off' : 'Sound on', 'outline sound') +
     btn('full', 'Fullscreen') +
     '</div>'
@@ -275,7 +312,7 @@ function online() {
 function lobby() {
   let host = room.players[0].id === me,
     invite = new URL(location.pathname, room.lan || location.origin)
-  if (p2p) invite.searchParams.set('v', '5')
+  if (p2p) invite.searchParams.set('v', '6')
   invite.searchParams.set('join', room.code)
   panel(
     'Squad · ' + room.players.length + ' / 4',
@@ -333,6 +370,7 @@ function preview(k) {
 }
 function enter() {
   unlock()
+  if (!$('introSound')?.dataset.started) speak(0)
   $('opening').hidden = true
   $('enterCity')?.blur()
   transition()
@@ -341,6 +379,7 @@ function transition() {
   $('crossfade').animate([{ opacity: 0.84 }, { opacity: 0 }], { duration: 690, easing: 'ease-out' })
 }
 function hide() {
+  world?.closeCurtain()
   $('overlay').classList.remove('ending')
   modal = ''
   $('overlay').hidden = true
@@ -355,6 +394,7 @@ function resetInput() {
 }
 function pause() {
   if (paused || view !== 'play') return
+  silence()
   paused = true
   resetInput()
   document.exitPointerLock()
@@ -378,6 +418,7 @@ function resume() {
   lock()
 }
 function menu() {
+  silence()
   if (p2p && (room || modal === 'connecting')) {
     sock.close()
     connect()
@@ -429,6 +470,7 @@ document.addEventListener('click', async (e) => {
   }
   if (el.id === 'introSound') {
     if (el.dataset.started || muted) toggleSound()
+    if (!muted) speak(0)
     el.dataset.started = 1
     el.textContent = muted ? 'Enable music' : 'Mute music'
     return
@@ -440,6 +482,13 @@ document.addEventListener('click', async (e) => {
   }
   if (a === 'online') {
     online()
+  }
+  if (a === 'voice') {
+    voiceEnabled = !voiceEnabled
+    localStorage.narration = voiceEnabled ? 'on' : 'off'
+    el.textContent = voiceEnabled ? 'Voice on' : 'Voice off'
+    if (!voiceEnabled) silence()
+    else speak(0)
   }
   if (a === 'sound') {
     toggleSound()
@@ -551,7 +600,7 @@ function receive(m) {
       finishAt = 0
       for (const anim of world.canvas.getAnimations()) anim.cancel()
       transition()
-      world.reset(m.stage)
+      world.reset(m.district)
       $('powers').innerHTML =
         keys.map((_, i) => skill(h, i, true)).join('') +
         '<div class="skill"><div>' +
@@ -562,7 +611,7 @@ function receive(m) {
         .join('')
       $('banner').innerHTML =
         '<small>' +
-        districts[m.stage] +
+        districts[m.district] +
         ' · ' +
         m.wave +
         ' / 25</small>' +
@@ -584,6 +633,7 @@ function receive(m) {
       radio.textContent = m.mission.zombie
         ? 'The dead are back on the tracks. Finish them before the signal repeats.'
         : levels[m.wave - 1][3]
+      speak(m.mission.zombie ? 27 : m.wave)
       radio.animate(
         [{ opacity: 0 }, { offset: 0.14, opacity: 1 }, { offset: 0.83, opacity: 1 }, { opacity: 0 }],
         { duration: 4250 },
@@ -592,12 +642,30 @@ function receive(m) {
       bannerTimer = setTimeout(() => ($('banner').textContent = ''), 2310)
       world.update(m, mine(), true)
       sound(120, 0.6, 0.05, 360)
+    } else if (view === 'travel') {
+      $('hud').hidden = true
+      $('overlay').hidden = false
+      modal = 'travel'
+      $('overlay').innerHTML =
+        '<section class="departure"><div class="letter">' +
+        districts[m.district] +
+        ' &nbsp; / &nbsp; ' +
+        m.wave +
+        ' cleared</div><div class="rail"></div><h2>' +
+        districts[route[m.wave]] +
+        '</h2><strong>Next stop &nbsp; · &nbsp; ' +
+        levels[m.wave][0] +
+        '</strong><p>' +
+        levels[m.wave][3] +
+        '</p></section>'
+      sound(340, 0.48, 0.045, 670)
     } else {
       document.exitPointerLock()
       $('hud').hidden = true
       if (view === 'draft') draft()
       else {
         world.update(m, mine())
+        if (view === 'lost') speak(30)
         finishAt = performance.now() + (view === 'lost' ? 1550 : 920)
         world.canvas.animate(
           [
@@ -623,13 +691,24 @@ function receive(m) {
         sound(90, 0.3, 0.13, 25, 'square')
         $('vignette').animate([{ opacity: 1 }, { opacity: 0 }], 480)
       }
-      if (drops[e.t] && e.id === me) toast(drops[e.t][0] + (e.t === 'heal' ? ' · +32% HP' : ' · 8s'))
+      if (drops[e.t] && e.id === me) toast(drops[e.t][0] + (e.t === 'heal' ? ' · +32% HP' : ' · 5s'))
+      if (e.t === 'phase') {
+        speak(e.n === 1 ? 28 : 29)
+        toast('Phase ' + (e.n + 1) + ' · ' + phases[m.stage][e.n] + ' · Touch the gold seals')
+        sound(96, 0.88, 0.085, 280)
+      }
+      if (e.t === 'break') {
+        toast('Shield broken · Aim for gold')
+        sound(640, 0.47, 0.055, 125)
+      }
+      if (e.t === 'drown' && e.id === me) sound(83, 0.23, 0.044, 42)
+      if (e.t === 'splash') sound(164, 0.23, 0.026, 53)
       if (e.t === 'kill') sound(380, 0.22, 0.035, 920)
       if (e.t === 'ring' && e.r > 6) sound(110, 0.32, 0.052, 25)
     }
   } else if (view === 'draft' && !mine().choice && modal !== 'waiting') {
     panel('Pick locked in', 'Waiting for your squad…' + countdown(), 'waiting', false)
-  } else if (!finishAt && view !== 'draft' && old?.ps.length !== m.ps.length) summary()
+  } else if (!finishAt && ['won', 'lost'].includes(view) && old?.ps.length !== m.ps.length) summary()
 }
 function countdown() {
   return '<div id="pickTimer"><div><span id="pickLabel"></span><strong id="seconds"></strong></div><div class="track"><div id="remaining"></div></div></div>'
@@ -699,6 +778,8 @@ function draft() {
 function summary() {
   let p = mine()
   if (view === 'won') {
+    if (modal !== 'summary') speak(26)
+    world.curtain(game)
     modal = 'summary'
     $('overlay').hidden = false
     $('overlay').classList.add('ending')
@@ -745,17 +826,29 @@ function hud() {
     boss = g.ms.find((m) => m.type === 'boss')
   const bar = (a) => '<div class="bar"><i style="width:' + (100 * a.hp) / a.max + '%"></i></div>'
   const q = g.mission
+  $('hud').classList.toggle('undersea', !!p.submerged)
+  $('air').textContent = p.submerged
+    ? 'Submerged · −' + Math.round(8 + Math.min(12, p.depthTime * 2.4)) + ' HP/s · Hold Space to surface'
+    : ''
   const detail =
-    q.mode === 'relay'
-      ? 3 - q.beacons.length + ' / 3 signals'
-      : q.mode === 'survive'
-        ? Math.ceil(q.remaining) + 's left'
-        : q.mode === 'hunt'
-          ? g.ms.filter((m) => m.elite).length + ' elites left'
-          : g.ms.length + g.left + ' hostiles'
+    q.mode === 'escort'
+      ? (q.beacons[0]?.moving ? 'Moving ' : 'Waiting ') +
+        Math.round(100 * (q.beacons[0]?.progress || 0)) +
+        '%'
+      : q.mode === 'capture'
+        ? 2 - q.beacons.length + ' / 2 stations'
+        : q.mode === 'salvage'
+          ? 'Recover the key'
+          : q.mode === 'relay'
+            ? 3 - q.beacons.length + ' / 3 signals'
+            : q.mode === 'survive'
+              ? Math.ceil(q.remaining) + 's left'
+              : q.mode === 'hunt'
+                ? g.ms.filter((m) => m.elite).length + ' elites left'
+                : g.ms.length + g.left + ' hostiles'
   $('wave').innerHTML =
     '<small>' +
-    districts[d] +
+    districts[g.district] +
     '</small>LEVEL ' +
     String(g.wave).padStart(2, '0') +
     ' / 25 · ' +
@@ -776,7 +869,17 @@ function hud() {
       .map((k) => '<div class="weather">' + drops[k][0] + ' · ' + Math.ceil(p.buff[k]) + 's</div>')
       .join('')
   $('boss').innerHTML = boss
-    ? guardians[d] + (boss.shield > 0 ? ' · SHIELDED' : ' · Aim for gold') + bar(boss)
+    ? guardians[d] +
+      ' &nbsp; / &nbsp; ' +
+      ['I', 'II', 'III'][boss.phase] +
+      ' · ' +
+      phases[d][boss.phase] +
+      bar(boss) +
+      '<small>' +
+      (boss.shield
+        ? 'Shielded · Touch ' + q.beacons.length + ' gold seal' + (q.beacons.length === 1 ? '' : 's')
+        : ['Aim for gold', 'Dodge the sweeping lanes', 'Find the opening in the ring'][boss.phase]) +
+      '</small>'
     : ''
   $('team').innerHTML = g.ps
     .filter((a) => a !== p)
@@ -922,6 +1025,7 @@ function frame(t) {
     }
     return
   }
+  if (view === 'won' && modal === 'summary') world.celebrate(t)
   if (view === 'draft') updateClock(t)
   if (view !== 'play' || paused) return
   if (t - lastSend > 26) {

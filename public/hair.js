@@ -7,15 +7,15 @@ const dark = 0x101423,
 // Seed a sheet of fine fibers. Each grows along its own curl and terminates
 // independently. Mipmaps keep the silhouette stable beyond portrait range.
 function strandMap() {
-  const w = 256,
+  const w = 384,
     h = 512,
     pixels = new Uint8Array(w * h * 4)
   let state = 9709
   const random = () => (state = (state * 16807) % 2147483647) / 2147483647
-  for (let i = 0; i < 178; i++) {
+  for (let i = 0; i < 238; i++) {
     const x0 = (random() + random() - 1) * 0.424,
       phi = random() * 6.28
-    const loose = i < 22
+    const loose = i < 43
     const curl = (loose ? 0.058 : 0.008) * (0.2 + random()),
       drift = (random() - 0.5) * (loose ? 0.27 : 0.06)
     const tip = 1 - 0.39 * random() ** 2
@@ -65,7 +65,7 @@ material.onBeforeCompile = (shader) => {
    #include <color_fragment>
    vec4 strands=texture2D(fibers,fiber);
    float cut=fiber.x<0.?1.:strands.a;
-   if(cut<.24)discard;
+   if(cut<.21)discard;
    diffuseColor.a=smoothstep(.22,.71,cut);
    float variation=strands.r/max(.18,strands.a);
    diffuseColor.rgb*=fiber.x<0.?.76:.39+variation*1.02;
@@ -77,14 +77,16 @@ material.onBeforeCompile = (shader) => {
    vec3 t=normalize(strand);
    vec3 view=normalize(vViewPosition);
    vec3 halfLight=normalize(view+vec3(.58,.77,.38));
-   float theta=dot(t,halfLight)+.085*(strands.g-.5);
+   float theta=dot(t,halfLight)+.148*(strands.g-.5)+.034*sin(fiber.x*122.);
    float primary=exp(-64.*(theta-.095)*(theta-.095));
    float secondary=exp(-18.*(theta+.19)*(theta+.19));
    float back=pow(1.-abs(dot(t,normalize(view+vec3(-.61,.48,-.7)))),5.);
    vec3 pigment=diffuseColor.rgb;
    float occlusion=smoothstep(0.,.24,fiber.y);
-   outgoingLight=mix(outgoingLight,pigment*.58,.38);
-   outgoingLight+=(.09*primary*vec3(1.,.9,.78)+.24*secondary*sqrt(pigment)+.13*back*vec3(1.,.64,.37))*(.32+strands.b)*occlusion;
+   float roots=smoothstep(.015,.48,fiber.y);
+   outgoingLight=mix(outgoingLight,pigment*.41,.29)*(.67+.37*roots);
+   outgoingLight*=.93+.095*strands.g;
+   outgoingLight+=(.14*primary*vec3(1.,.9,.78)+.19*secondary*sqrt(pigment)+.13*back*vec3(1.,.64,.37))*(.32+strands.b)*occlusion;
    #include <opaque_fragment>`,
       )
 }
@@ -114,9 +116,22 @@ function groom(h, scalp) {
         guide.push(start.clone().lerp(end, 0.23), start.clone().lerp(end, 0.77))
       }
       guide.push(controls.at(-1))
+      // Corner cutting gives long locks a continuous arc at the crown.
+      for (let pass = 0; pass < 2; pass++) {
+        const prev = guide
+        guide = prev.map((v, i) =>
+          !i || i === prev.length - 1
+            ? v
+            : v
+                .clone()
+                .multiplyScalar(0.42)
+                .addScaledVector(prev[i - 1], 0.29)
+                .addScaledVector(prev[i + 1], 0.29),
+        )
+      }
     }
     const curve = new T.CatmullRomCurve3(guide)
-    const rows = (path.length - 1) * (h === 2 ? 3 : radius > 0.006 ? 6 : 4)
+    const rows = (path.length - 1) * (h === 2 ? 3 : radius > 0.006 ? 7 : 4)
     const frame = curve.computeFrenetFrames(rows, false),
       points = curve.getSpacedPoints(rows)
     const offset = rand() * 2 * PI
@@ -135,8 +150,11 @@ function groom(h, scalp) {
         const size =
           radius * (fine ? 1.46 : 2.46) * (0.38 + 0.62 * pow(1 - t, 0.48)) * (0.64 + 0.52 * sin(t * PI))
         const bend = motion * t * t * (0.91 + 0.16 * sin(phase))
-        const tone = rootColor.clone().lerp(tips, Math.min(1, dye * (0.09 + 0.88 * sin(t * 1.76))))
-        const angle = a + 0.32 * sin(phase + 5 * t)
+        const tone = rootColor
+          .clone()
+          .lerp(tips, Math.min(1, dye * (0.055 + 0.9 * sin(t * 1.76))))
+          .multiplyScalar(0.89 + 0.18 * sin(offset * 31))
+        const angle = a + 0.23 * sin(phase + 5 * t)
         for (let j = 0; j <= segments; j++) {
           const f = j / segments,
             across = (2 * f - 1) * size

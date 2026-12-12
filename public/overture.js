@@ -66,15 +66,19 @@ export function opening() {
     skyline() +
     `<div class="screenShade"></div><div class="marque"><div class="sunmark">${document.querySelector('.logo svg').outerHTML}</div><div class="letter">THE LAST TRAIN TO DAWN</div><div class="wordmark">DUSKLINE</div></div>
  <div class="ticket"><button id="enterCity" class="gold">Enter the city &nbsp; →</button><p>1 – 4 PLAYERS &nbsp; / &nbsp; 25 LEVELS</p></div>
- <button id="introSound" class="outline">Play music</button><div class="edition">V.05 &nbsp; / &nbsp; MIDNIGHT LINE</div>`
+ <button id="introSound" class="outline">Play music</button><div class="edition">V.06 &nbsp; / &nbsp; MIDNIGHT LINE</div>`
   title.hidden = false
 }
 export function endCredits(game, heroes) {
-  return (
-    skyline() +
-    `<div class="screenShade"></div><div class="curtain"><div class="letter">25 / 25 &nbsp; · &nbsp; MIDNIGHT EXCHANGE</div>
- <h2>Dawn breaks</h2><p>The engine falls silent. Sunlight spills across all five districts.<br>For the first time in years, the morning train is on time.</p>
- <div class="castList"><div class="letter">STARRING</div>${game.ps.map((p) => `<strong>${heroes[p.h].name}</strong> <span>${p.kills} eliminations · ${Math.round(p.damage).toLocaleString()} damage</span>`).join('')}
- <div class="letter">CREATED BY &nbsp; / &nbsp; ASAHA96</div><small>Original procedural art, animation and score &nbsp; · &nbsp; Duskline</small></div></div>`
-  )
+  const seconds = Math.floor(game.time)
+  const duration = Math.floor(seconds / 60) + 'm ' + String(seconds % 60).padStart(2, '0') + 's'
+  const kills = game.ps.reduce((n, p) => n + p.kills, 0)
+  return `<aside class="manifest">
+ <div class="letter">Duskline &nbsp; / &nbsp; End of the line</div>
+ <h2>First light</h2>
+ <p>The last passenger steps onto the platform. For the first time in years, the morning train is on time.</p>
+ <div class="journey"><b>25 stops</b><i></i><b>${duration}</b><i></i><b>${kills} kills</b></div>
+ <div class="letter">Aboard the dawn express</div>
+ <div class="castList">${game.ps.map((p) => `<div><strong>${heroes[p.h].name}</strong><span>${p.kills} kills &nbsp; / &nbsp; ${Math.round(p.damage).toLocaleString()} damage</span></div>`).join('')}</div>
+ <div class="creditsBy">Created by <b>asaha96</b> &nbsp; · &nbsp; Narration by ElevenLabs<br>Original procedural art, animation and score</div></aside>`
 }

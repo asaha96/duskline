@@ -1,6 +1,6 @@
-# Duskline v5
+# Duskline v6
 
-**[Play solo or co-op in your browser](https://asaha96.github.io/duskline/?v=5)** · [Download solo for offline play](https://github.com/asaha96/duskline/releases/latest/download/Duskline-Solo.html) · [Optional LAN server](https://github.com/asaha96/duskline/releases/latest/download/Duskline.cjs)
+**[Play solo or co-op in your browser](https://asaha96.github.io/duskline/?v=6)** · [Download solo for offline play](https://github.com/asaha96/duskline/releases/latest/download/Duskline-Solo.html) · [Optional LAN server](https://github.com/asaha96/duskline/releases/latest/download/Duskline.cjs)
 
 A third-person rooftop roguelike for one to four players. Pick one of six heroes, chain jumps and dashes through 25 levels, and build around stackable relics. Beat the Last Conductor at Midnight Exchange to finish the run.
 
@@ -8,7 +8,7 @@ A third-person rooftop roguelike for one to four players. Pick one of six heroes
 
 ## Play online with friends
 
-1. Open the [browser game](https://asaha96.github.io/duskline/?v=5) on desktop and choose **Enter the city → Co-op → Create room**.
+1. Open the [browser game](https://asaha96.github.io/duskline/?v=6) on desktop and choose **Enter the city → Co-op → Create room**.
 2. Choose **Copy link**. Send the link to up to three friends. Opening it joins the lobby directly. You can also type the ten-character code in **Co-op**.
 3. Everyone can select a hero in the lobby. The creator chooses **Start run** after everyone arrives. Each reward screen lasts at most five seconds. The first card is selected automatically if time expires.
 
@@ -16,15 +16,17 @@ The creator's tab runs the shared simulation. Keep it open and active. Closing, 
 
 ## Ride the last train to dawn
 
-Press **Play music** on the title screen to start the opening theme, or enter the city to start it automatically if sound is enabled. The score shifts as the squad enters combat, encounters a guardian and reaches the credits. You can mute sound in settings.
+Press **Play music** on the title screen to start the opening theme, or enter the city to start it automatically if sound is enabled. The score shifts as the squad enters combat, encounters a guardian and reaches the credits. The 31 spoken dispatches are embedded in the game. You can turn the narration off separately in Settings.
 
-The sun has stopped over Cinder Heights. Follow the crew’s dispatches through Glasswater Port, the Narrows and Ember Caldera to Midnight Exchange. Each district has five stops. The route above the reward cards shows your progress. If you pick early, the next dispatch appears again in the arena.
+The sun has stopped over Cinder Heights. Follow the crew’s dispatches through Glasswater Port, the Narrows and Ember Caldera to Midnight Exchange. The 25 stops alternate between five districts. The train departs automatically between reward stops. The route above the reward cards shows your progress. If you pick early, the next dispatch appears again in the arena.
 
 - In a relay, touch three golden signals. The gold arrows point toward off-screen towers. Split up in co-op.
 - In a hunt, defeat the three elites. In a lockdown, survive until the clock runs out. In a clear or guardian fight, finish every enemy.
-- Jump to higher ground when the tide rises. Escape acid pools and lightning strikes before the circles fill. Low gravity gives you extra air time.
-- Hit the golden weak point on an unshielded guardian for 1.75× primary damage, or 2.5× with Sunbreaker. Look for gaps in the moving rings.
-- Walk over green kits to restore up to 32% of maximum health. Gold doubles primary damage and violet doubles skill damage for eight seconds. Pickups disappear after 15 seconds.
+- Guide the tram by staying within eight meters. In a capture mission, hold each gold circle for four seconds. Split the crew to capture both at once.
+- In a flood, steer with WASD, hold C to dive and use Space to surface. Look for a gold beam on salvage missions and dive to the key below. Staying submerged costs health every quarter second. Damage climbs from about 8 to 20 HP per second over five seconds. Surface to reset it.
+- Use high ground when the tide rises. Escape acid pools and lightning strikes before the circles fill. Low gravity gives you extra air time.
+- Hit the golden weak point on an unshielded guardian for 1.75× primary damage, or 2.5× with Sunbreaker. Each guardian has three attack phases. Touch the gold seals to break its shield between phases. One seal appears at the first break and two at the second.
+- Walk over green kits to restore up to 32% of maximum health. Gold doubles primary damage and violet doubles skill damage for five seconds. Pickups disappear after 15 seconds.
 - After the first level, each stop has a 2% chance to become a zombie round. A guardian arrives with 50% extra health. The first kill starts a shared 90-second timer. If enemies remain when it expires, each defeated enemy has a 50% chance to return. The next kill starts a new window. Clear the room to advance immediately.
 
 ## Explore the cast
@@ -33,7 +35,7 @@ The sun has stopped over Cinder Heights. Follow the crew’s dispatches through 
 
 Click any of the four ability icons on the hero screen to preview the move. Press **E** or **Q** for a quick replay. Choose **3D Models** on the hero screen. Drag to rotate, scroll to zoom, or use the arrow keys to change characters. **Portrait** frames a hero’s face. **Run** loops their stride. Click any of their three ability names to replay the motion from your current angle. Copy the address to share the selected hero and move.
 
-[See Vex up close](https://asaha96.github.io/duskline/?v=5&portrait=1#model-4) · [Watch Kite swing](https://asaha96.github.io/duskline/?v=5&skill=1#model-5) · [Watch Ash use Red Requiem](https://asaha96.github.io/duskline/?v=5&skill=3#model-6) · [Download the motion preview](https://github.com/asaha96/duskline/releases/download/v5.0.0/Duskline-v5.mp4)
+[See Vex up close](https://asaha96.github.io/duskline/?v=6&portrait=1#model-4) · [Watch Kite swing](https://asaha96.github.io/duskline/?v=6&skill=1#model-5) · [Watch Ash use Red Requiem](https://asaha96.github.io/duskline/?v=6&skill=3#model-6) · [Watch Kite in combat](https://asaha96.github.io/duskline/?v=6&combat=1#model-5)
 
 All six heroes use procedural face meshes, animated eyelids and expressions, and layered hair that responds to turns and landings. The gallery and combat share the same skeletal animation code. The gallery keeps movement on the platform and shows the poses without combat targets. In a run, the simulation sends cast counters to each player so a missed snapshot does not erase a short action.
 
@@ -100,9 +102,9 @@ Use a single instance. If you run it behind a reverse proxy, forward WebSocket u
 | Mouse and WASD | Aim and steer. Click the play area if the cursor is free. |
 | Hold left click | Primary attack |
 | Right click, E, Q | First skill, second skill, ultimate. Click an icon on the hero screen to preview it. |
-| Hold Space | Chain jumps and preserve speed. Release and tap again to jump in midair. |
+| Hold Space | Chain jumps and preserve speed. Release and tap again to jump in midair. Swim up in water. |
 | Shift | Dash in the input direction. With no directional key, dash forward. |
-| C | Slide on the ground or fast-fall in the air. Release Space to fast-fall. |
+| C | Dive in water, slide on land or fast-fall in the air. Release Space to fast-fall. |
 | Hold Tab | Inspect relics and active combinations. Combat continues. |
 | Escape | Settings and controls. Pauses solo runs only. |
 | 1–3 | Take a reward between levels. |
@@ -118,7 +120,7 @@ Teal rings launch you. Red rings mark incoming attacks. Get outside the circle o
 - **Kite** rewards speed. Hold right click, steer into the swing, release near the bottom of the arc and press E to convert velocity into a dive. Live Wire lets you launch straight into another swing.
 - **Ash** can refresh Ghost Cut by finishing a target. Parry immediately before a red ring fills to counterattack.
 
-A successful run awards 19 regular relics and five powers. Powers appear after levels 2, 7, 12, 17 and 22. A regular relic can stack until it reaches its limit. Powers are unique. Complete a pairing to trigger its bonus automatically. New runs reset everything except audio and mouse settings.
+A successful run awards five regular relics after levels 1, 7, 10, 16 and 19 and three powers after levels 4, 13 and 22. A regular relic can stack until it reaches its limit. Powers are unique. Complete a pairing to trigger its bonus automatically. New runs reset everything except audio and mouse settings.
 
 ## Development
 
@@ -130,4 +132,17 @@ A successful run awards 19 regular relics and five powers. Powers appear after l
 
 [Research and developer sources](RESEARCH.md) · [Legacy illustration credits and prompts](ART.md)
 
-The client uses Three.js. The server runs a fixed-step simulation and sends snapshots over WebSockets. Teammate positions and aim use a short interpolation buffer. Local aiming responds directly to mouse movement. The five districts have different layouts. The first two guardians return with more attacks in districts three and four. The stakes, timings and builds are an initial tuning pass. The combat benchmark uses scripted players.
+The client uses Three.js. The server runs a fixed-step simulation and sends snapshots over WebSockets. Teammate positions and aim use a short interpolation buffer. Local aiming responds directly to mouse movement. The five districts have different layouts. The third and fourth guardians reuse the first two rigs with different attacks. The stakes, timings and builds are an initial tuning pass. The combat benchmark uses scripted players.
+
+
+## Rebuild the face lighting
+
+All six faces and hairstyles are made from code. The browser uses a small table of contact shadows computed from the same geometry. Normal builds use the included table. To regenerate it after changing the face meshes, run these commands from the repository root with Blender 5.3.1 installed and its executable on your path.
+
+```sh
+node tools/heads.js
+blender -b --factory-startup --python-exit-code 1 -P tools/occlusion.py -- "$PWD/dist/heads"
+cp dist/heads/occlusion.js public/occlusion.js
+```
+
+The bake traces 48 rays per sample. Neither Blender nor a voice service is needed to play. The dialogue was recorded with ElevenLabs and travels with every build. No API key is needed.

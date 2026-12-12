@@ -1,7 +1,7 @@
 import { Peer } from 'peerjs'
 import { createHost } from './sessions.js'
 
-const prefix = 'duskline-v5-'
+const prefix = 'duskline-v6-'
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const generate = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(10)), (n) => alphabet[n & 31]).join('')

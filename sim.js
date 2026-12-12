@@ -1,5 +1,5 @@
 import { begin, defeat, updateField, complete } from './expedition.js'
-import { levels, chapter, isPower } from './public/campaign.js'
+import { levels, chapter, route, hasReward, isPower } from './public/campaign.js'
 import { heroes, items, layout, fusions } from './public/data.js'
 const { sin, cos, hypot, min, max, abs, random, floor } = Math
 const cap = (n, a, b) => max(a, min(n, b)),
@@ -58,7 +58,8 @@ export class Game {
   next() {
     this.wave++
     this.stage = chapter(this.wave)
-    this.map = layout(this.stage)
+    this.district = route[this.wave - 1]
+    this.map = layout(this.district)
     this.state = 'play'
     this.ms = []
     this.bullets = []
@@ -78,6 +79,13 @@ export class Game {
         yaw: 0,
         pitch: -0.12,
         ground: true,
+        swim: false,
+        submerged: false,
+        depthTime: 0,
+        drownTick: 0,
+        grace: 0,
+        buffer: 0,
+        queue: {},
         jumps: 1,
         cd: [0, 0, 0, 0, 0],
         casts: [0, 0, 0, 0, 0],
@@ -96,8 +104,15 @@ export class Game {
     )
     const n = this.ps.length
     begin(this)
+    if (this.mission.water)
+      for (const p of this.ps) {
+        p.y = this.mission.water - 1.24
+        p.swim = true
+        p.ground = false
+      }
     const boss = ['boss', 'zombie'].includes(this.mission.mode)
     this.left = boss ? 4 + this.stage + n : 7 + Math.floor(this.wave * 0.52) + 2 * (n - 1) + this.stage
+    if (['salvage', 'capture', 'escort', 'relay'].includes(this.mission.mode)) this.left = 4 + this.stage + n
     this.spawnIn = 1.5
     if (boss) this.spawn('boss', 0, -13)
     if (this.mission.mode === 'hunt')
@@ -115,7 +130,7 @@ export class Game {
       s = this.stage,
       w = this.wave
     let hp = b
-      ? [2550, 5200, 8000, 11700, 15900][s] *
+      ? [2080, 3460, 4980, 6820, 9050][s] *
         (this.mission.zombie ? 1.5 : 1) *
         (1 + 0.95 * (this.ps.length - 1))
       : { imp: 63, eye: 87, brute: 179 }[type] *
@@ -125,6 +140,7 @@ export class Game {
     this.ms.push({
       id: ++this.uid,
       type,
+      phase: 0,
       elite,
       x,
       z,
@@ -141,6 +157,7 @@ export class Game {
       state: this.state,
       wave: this.wave,
       stage: this.stage,
+      district: this.district,
       mission: this.mission,
       drops: this.drops,
       elapsed: this.elapsed,
@@ -202,31 +219,33 @@ export class Game {
     if (!m || m.hp <= 0) return
     if (m.type === 'boss') {
       if (m.shield > 0) return
-      // Excess burst cannot skip a phase. Each break moves the boss and signals the next attack.
-      const breaks = this.stage >= 2 ? 2 : 1
-      m.phase ??= 0
-      let threshold = (m.max * (breaks - m.phase)) / (breaks + 1)
-      if (m.phase < breaks && m.hp - n <= threshold) {
+      // Movement gates prevent a single volley from skipping a phase.
+      const threshold = (m.max * (2 - m.phase)) / 3
+      if (m.phase < 2 && m.hp - n <= threshold) {
         n = m.hp - threshold
-        m.shield = 1.55
         m.phase++
-        m.cd = 1.65
-        this.event('ring', m, 0xffcd68, 13)
+        m.shield = 1
+        m.pulse = 0
+        m.cd = 1.55
         m.x = m.phase === 1 ? -9 : 9
         m.z = m.phase === 1 ? -19 : 19
-        m.y = 4
-        for (let q of this.ps)
-          if (q.hp > 0) {
-            const center = pos(q)
-            this.strike(center, 6, 1.25, 29)
-            for (let j = 0; j < 6; j++)
-              this.strike(
-                { ...center, x: q.x + cos(j * 1.047) * 10, z: q.z + sin(j * 1.047) * 10 },
-                4,
-                1.55,
-                20,
-              )
-          }
+        m.y = 5
+        const seals =
+          m.phase === 1
+            ? [[0, -9]]
+            : [
+                [-19, 0],
+                [19, 0],
+              ]
+        this.mission.beacons = seals.map(([x, z], id) => ({
+          id: 100 * m.phase + id,
+          seal: true,
+          x,
+          z,
+          y: this.height({ x, z }),
+        }))
+        this.event('phase', m, 0xffcd68, 13, null, m.phase)
+        for (const q of this.ps) if (q.hp > 0) this.strike(pos(q), 5, 1.65, 19, 'nova')
       }
     }
     p.damage += min(n, m.hp)
@@ -573,7 +592,7 @@ export class Game {
         p.cd[j] - dt * (j === 0 ? 1 : (1 + 0.3 * (i.haste || 0)) * (j === 4 && i.rush ? 2 : 1)),
       )
     p.charge = min(18, p.charge + dt * 18)
-    this.heal(p, dt * (0.8 + 2 * (i.heart || 0)))
+    if (!p.submerged) this.heal(p, dt * (0.8 + 2 * (i.heart || 0)))
     p.yaw = u.yaw ?? p.yaw
     p.pitch = u.pitch ?? p.pitch
     let sx = sin(p.yaw),
@@ -584,7 +603,13 @@ export class Game {
       x = (f * sx + r * cz) / l,
       z = (-f * cz + r * sx) / l
     let v = (h === 2 ? 8.5 : 10) * (1 + 0.15 * (i.boots || 0))
-    if (u.slide && !prev.slide && p.ground && !b.skid) {
+    const depth = this.mission.water - p.y
+    const swim = depth > 1.04 && this.mission.water - this.height(p) > 1.26 && !p.slam && !p.rope && !b.hover
+    if (swim && !p.swim) this.event('splash', p, 0xb6f8ff, 3)
+    p.swim = swim
+    p.grace = p.ground ? 0.09 : max(0, p.grace - dt)
+    p.buffer = u.jump && !prev.jump ? 0.115 : max(0, p.buffer - dt)
+    if (!swim && u.slide && !prev.slide && p.ground && !b.skid) {
       let s = speed(p)
       if (s > 4) {
         let boost = min(33, s + 8) / s
@@ -593,11 +618,12 @@ export class Game {
         b.skid = 1.2
       }
     }
-    if (u.slide && !p.ground && !p.rope && !p.slam && !u.jump) p.vy = max(-36, p.vy - 65 * dt)
-    p.sliding = !!(u.slide && p.ground && !u.jump && speed(p) > 5)
+    if (!swim && u.slide && !p.ground && !p.rope && !p.slam && !u.jump) p.vy = max(-36, p.vy - 65 * dt)
+    p.sliding = !!(!swim && u.slide && p.ground && !u.jump && speed(p) > 5)
 
-    if (u.jump && (p.ground || (!prev.jump && p.jumps > 0))) {
-      if (!p.ground) p.jumps--
+    if (!swim && ((u.jump && p.ground) || (p.buffer && (p.grace || p.jumps > 0)))) {
+      if (!p.ground && !p.grace) p.jumps--
+      p.buffer = p.grace = 0
       p.vy = 12.5
       p.ground = false
       if (f || r) {
@@ -623,7 +649,13 @@ export class Game {
         this.zone(a, 10, 0.55, 0xff9a45, () => this.area(p, a, 10, 110 * i.bomb))
       }
     }
-    for (let k = 1; k <= 3; k++) if (u[k] && !prev[k] && !p.cd[k] && !p.slam) this.skill(p, k)
+    for (let k = 1; k <= 3; k++) {
+      p.queue[k] = u[k] && !prev[k] ? 0.155 : max(0, (p.queue[k] || 0) - dt)
+      if (p.queue[k] && !p.cd[k] && !p.slam) {
+        this.skill(p, k)
+        p.queue[k] = 0
+      }
+    }
     if (u.fire && !p.cd[0]) this.shoot(p)
     if (i.nova && !b.nova) {
       this.area(p, p, 18, 155)
@@ -666,7 +698,11 @@ export class Game {
       p.vx += x * 23 * dt
       p.vz += z * 23 * dt
     } else if (!b.train && !b.dash && !p.slam) {
-      if (p.sliding) {
+      if (swim) {
+        const gain = 1 - Math.exp(-dt * 6.8)
+        p.vx += (x * v * 0.86 - p.vx) * gain
+        p.vz += (z * v * 0.86 - p.vz) * gain
+      } else if (p.sliding) {
         p.vx *= 1 - 0.46 * dt
         p.vz *= 1 - 0.46 * dt
       } else if (p.ground) {
@@ -687,7 +723,16 @@ export class Game {
       p.vx *= t
       p.vz *= t
     }
-    p.vy -= dt * (b.hover && p.vy < 0 ? 2 : this.mission.weather === 'drift' ? 17 : 29)
+    if (swim && !p.rope && !p.slam && !b.hover) {
+      // A critically damped spring settles the shoulders just under the waves.
+      if (u.jump && depth < 1.72) {
+        p.vy = 13
+        p.swim = false
+        p.jumps = 1
+        p.buffer = 0
+      } else if (u.slide || u.jump) p.vy += ((u.jump ? 7 : -5) - p.vy) * (1 - Math.exp(-10 * dt))
+      else p.vy += ((depth - 1.24) * 43 - 13 * p.vy) * dt
+    } else p.vy -= dt * (b.hover && p.vy < 0 ? 2 : this.mission.weather === 'drift' ? 17 : 29)
     if (b.hover) p.vy = max(-2, p.vy)
     if (!b.dash && !b.train && !p.rope && speed(p) > v * 2.4) {
       p.vx *= 1 - dt * 0.7
@@ -733,7 +778,7 @@ export class Game {
           p.ground = false
         }
       }
-      if (!b.pad && this.map.pads.some(([x, z]) => hypot(p.x - x, p.z - z) < 2.75)) {
+      if (!swim && !b.pad && this.map.pads.some(([x, z]) => hypot(p.x - x, p.z - z) < 2.75)) {
         p.vy = 27
         p.ground = false
         b.pad = 1
@@ -754,6 +799,11 @@ export class Game {
     let dx = (p.x - m.x) / d,
       dz = (p.z - m.z) / d
     m.yaw = Math.atan2(dx, dz)
+    if (boss && m.phase && !m.shield) {
+      const orbit = m.phase === 1 ? 4 : -6
+      m.x = cap(m.x + dz * orbit * dt, -49, 49)
+      m.z = cap(m.z - dx * orbit * dt, -49, 49)
+    }
     m.x += dx * v * approach * dt
     m.z += dz * v * approach * dt
     for (let a of this.ms)
@@ -766,44 +816,61 @@ export class Game {
       }
     let alt = max(this.height(m), p.y) + (boss ? 3.1 : eye ? 4.6 : m.r) + sin(this.time * 3 + m.id) * 0.22
     m.y += cap(alt - m.y, -6 * dt, 8 * dt)
-    if (m.shield > 0) m.shield = max(0, m.shield - dt)
+    if (boss && m.shield) {
+      if ((m.cd -= dt) <= 0) {
+        m.cd = 2.35
+        this.strike(pos(p), 4, 1.22, 17, 'nova')
+      }
+      return
+    }
     m.cd -= dt
     if (m.cd > 0) return
     const fire = (angle, v, vy = 0) =>
       this.bullets.push({ ...pos(m), vx: sin(angle) * v, vy, vz: cos(angle) * v, life: 5, id: ++this.uid })
     if (boss || eye) {
-      m.cd = boss ? (m.hp < m.max * 0.45 ? 1.55 : 2.1) - this.stage * 0.13 : 2.3
+      m.cd = boss ? 2.45 - 0.36 * m.phase - this.stage * 0.09 : 2.3
       let angle = Math.atan2(dx, dz)
       for (let j = boss ? -2 : 0; j <= (boss ? 2 : 0); j++)
         fire(angle + j * 0.16, 15, ((p.y + 0.9 - m.y) / max(4, d)) * 15)
       if (boss) {
         m.pulse++
-        if (m.pulse % 2 && this.stage > 0) {
-          // A travelling front leaves a gap at a different bearing each cast.
-          const slots = 8 + this.stage * 2
-          for (let j = 0; j < slots - 2; j++) {
-            const bearing = angle + ((j - 2) * 2 * Math.PI) / slots
-            const point = { x: p.x + 11 * sin(bearing), z: p.z + 11 * cos(bearing), y: p.y }
-            this.strike(point, 3.55, 1.1 + j * 0.088, 22, 'nova')
+        for (const q of this.ps) if (q.hp > 0) this.strike(pos(q), 4 + this.stage * 0.36, 1.23, 25)
+        if (m.phase === 1) {
+          // Alternating sweep, with a safe lane on the opposite side.
+          const theta = this.stage * 0.64 + (m.pulse % 2) * 1.571
+          for (let j = -5; j <= 5; j++)
+            if (j !== 0) {
+              const drift = 4 * Math.sign(j)
+              this.strike(
+                {
+                  x: p.x + cos(theta) * 5 * j - sin(theta) * drift,
+                  z: p.z + sin(theta) * 5 * j + cos(theta) * drift,
+                  y: p.y,
+                },
+                3.1,
+                1.25 + j * 0.065,
+                21,
+                this.stage === 1 ? 'storm' : 'nova',
+              )
+            }
+        } else if (m.phase === 2) {
+          const slots = 10 + this.stage * 2
+          for (let j = 0; j < slots - 3; j++) {
+            const a = m.pulse * 1.37 + (j * 2 * Math.PI) / slots
+            this.strike(
+              { x: p.x + 11 * sin(a), z: p.z + 11 * cos(a), y: p.y },
+              3.6,
+              1.05 + j * 0.062,
+              23,
+              'nova',
+            )
           }
+          if (this.stage === 4 && m.pulse % 2)
+            for (let i = -3; i <= 3; i++)
+              this.strike({ x: p.x + 6 * i, y: p.y, z: p.z }, 3.2, 1.84, 23, 'storm')
         }
-        if (this.stage === 4 && m.pulse % 3 === 2) {
-          for (let j = -3; j <= 3; j++)
-            this.strike({ x: p.x, z: p.z + 6 * j, y: p.y }, 3.2, 1.65 + 0.055 * j, 25, 'storm')
-        }
-        if (this.stage >= 2 && m.pulse % 3 === 0) {
-          const target = pos(p)
-          for (let i = -4; i <= 4; i++)
-            this.strike({ ...target, x: target.x + i * 5 }, 3.6, 1 + abs(i) * 0.09, 26)
-        }
-        for (let q of this.ps) if (q.hp > 0) this.strike(pos(q), 4 + this.stage * 0.6, 1.2, 32)
-        if (m.pulse % 2 === 0) {
-          for (let j = 0; j < 18; j++) fire((j * Math.PI) / 9, 11, -1)
-          if (this.stage > 0)
-            for (let j = 0; j < 8; j++)
-              this.strike({ x: p.x + sin(j * 0.785) * 10, z: p.z + cos(j * 0.785) * 10, y: p.y }, 4, 1.6, 25)
-        }
-        if (m.pulse % 4 === 0 && this.ms.length < 8) this.spawn('eye', m.x + 3, m.z - 3)
+        if (m.pulse % 2 === 0)
+          for (let j = 0; j < 16; j++) fire((j * Math.PI) / 8 + m.pulse * 0.3, 11 + m.phase * 1.6, -1)
       }
     } else if (d < (big ? 5 : 2.8) && abs(m.y - p.y) < 4) {
       this.strike({ ...pos(m), y: p.y }, big ? 6 : 3.3, big ? 0.9 : 0.55, big ? 24 : 13)
@@ -863,7 +930,7 @@ export class Game {
     }
     if (this.ps.every((p) => p.hp <= 0)) this.state = 'lost'
     else if (complete(this)) {
-      this.state = this.wave === levels.length ? 'won' : 'draft'
+      this.state = this.wave === levels.length ? 'won' : hasReward(this.wave) ? 'draft' : 'travel'
       if (this.state === 'draft') for (let p of this.ps) p.choice = draft(p, this.wave)
     }
   }

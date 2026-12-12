@@ -1,3 +1,4 @@
+import { landmarks } from './landmarks.js'
 import { atmosphere, warning } from './atmosphere.js'
 import { bossRig, drops } from './campaign.js'
 import { wake } from './wake.js'
@@ -61,6 +62,20 @@ function line(g, a, b, w, c, lit = true) {
   return m
 }
 const ring = (g, c, x, y, z, r) => part(g, 'ring', c, x, y, z, r, r, 1, -PI / 2, 0, 0, true)
+function boxTram(g) {
+  part(g, 'box', 0x973321, 0, 1.3, 0, 2.05, 1.85, 4.75)
+  part(g, 'box', 0xffbc64, 0, 1.76, 0, 2.16, 0.71, 4.88, 0, 0, 0, true)
+  for (const s of [-1, 1]) {
+    part(g, 'box', gold, 0, 1.22, 2.4 * s, 2.24, 0.14, 0.08)
+    part(g, 'box', ink, 0, 1.74, 2.455 * s, 0.092, 0.8, 0.061)
+    part(g, 'box', ink, 0, 0.43, 2.45 * s, 2.22, 0.3, 0.21)
+    for (const j of [-1, 1]) part(g, 'box', black, 0.76 * j, 0.25, 1.39 * s, 0.41, 0.55, 0.68)
+  }
+  part(g, 'box', gold, 0, 2.51, 0, 1.27, 0.15, 3.33)
+  part(g, 'box', ink, 0, 2.32, 0, 2.24, 0.23, 5.02)
+  for (let j = -2; j <= 2; j++) part(g, 'box', ink, 0, 1.76, j * 0.98, 2.21, 0.81, 0.14)
+  for (const i of [-1, 1]) part(g, 'orb', ivory, i * 0.7, 0.93, 2.39, 0.29, 0.29, 0.29, 0, 0, 0, true)
+}
 function batch(g) {
   const groups = new Map()
   for (const o of g.children) {
@@ -109,7 +124,7 @@ function build(scene, d) {
   const box = (...args) => part(city, 'box', ...args)
   // Suspended city wards with lamp galleries, vanes and luminous lift shafts.
   const lamp = [0xffb141, 0x5dfce1, 0xff7786, 0xff6b16, 0x7be6ff][d]
-  for (let i = 0; i < (d === 1 || d === 3 ? 0 : 9); i++) {
+  for (let i = 0; i < (d === 0 ? 9 : 0); i++) {
     const a = (i * TAU) / 9 + 0.074,
       x = 119 * sin(a),
       z = -119 * cos(a),
@@ -162,7 +177,7 @@ function build(scene, d) {
       )
     }
   }
-  for (let j = 0; j < 112; j++) {
+  for (let j = 0; j < (d === 2 ? 0 : 112); j++) {
     let a = j * 2.4,
       rad = 106 + rand() * 79,
       x = sin(a) * rad,
@@ -223,33 +238,46 @@ function build(scene, d) {
       halo.rotation.x = 0.13
       halo.rotation.y = 0.13 * i
     }
-  for (let j = 0; j < 4; j++) {
-    let a = (j * PI) / 2,
-      k = cos(a),
-      s = sin(a),
-      v = (i, y) => vec(i * k - 59 * s, y, i * s + 59 * k)
-    for (let i = -56; i <= 56; i += 14) {
-      let p = v(i, 0)
-      box(ink, p.x, 1.3, p.z, 1.5, 2.6, 1.5)
-      box(gold, p.x, 2.63, p.z, 1.7, 0.18, 1.7)
-      part(city, 'gem', 0xffcd74, p.x, 3.25, p.z, 0.78, 1.3, 0.78, 0, 0, 0, true)
-      if (i % 56 === 0) {
-        box(ink, p.x, 7, p.z, 0.38, 15, 0.38)
-        box(ink, p.x, 14, p.z, 3, 1, 1.5, 0, -a)
-        if (i < 56)
-          for (let l = 0; l < 16; l++)
-            line(
-              city,
-              v(i + l * 3.5, 14 - sin((l * PI) / 16) * 4),
-              v(i + (l + 1) * 3.5, 14 - sin(((l + 1) * PI) / 16) * 4),
-              0.1,
-              black,
-              false,
-            )
+  landmarks(d, {
+    box,
+    rand,
+    beam: (a, b, w, c, glow = false) => line(city, vec(...a), vec(...b), w, c, glow),
+    ring: (c, x, y, z, r, angle) => (ring(city, c, x, y, z, r).rotation.x = angle),
+    ...Object.fromEntries(
+      ['rod', 'cone', 'orb'].map((type) => [
+        type,
+        (c, x, y, z, w, h, lit = false) => part(city, type, c, x, y, z, w, h, w, 0, 0, 0, lit),
+      ]),
+    ),
+  })
+  if (!d)
+    for (let j = 0; j < 4; j++) {
+      let a = (j * PI) / 2,
+        k = cos(a),
+        s = sin(a),
+        v = (i, y) => vec(i * k - 59 * s, y, i * s + 59 * k)
+      for (let i = -56; i <= 56; i += 14) {
+        let p = v(i, 0)
+        box(ink, p.x, 1.3, p.z, 1.5, 2.6, 1.5)
+        box(gold, p.x, 2.63, p.z, 1.7, 0.18, 1.7)
+        part(city, 'gem', 0xffcd74, p.x, 3.25, p.z, 0.78, 1.3, 0.78, 0, 0, 0, true)
+        if (i % 56 === 0) {
+          box(ink, p.x, 7, p.z, 0.38, 15, 0.38)
+          box(ink, p.x, 14, p.z, 3, 1, 1.5, 0, -a)
+          if (i < 56)
+            for (let l = 0; l < 16; l++)
+              line(
+                city,
+                v(i + l * 3.5, 14 - sin((l * PI) / 16) * 4),
+                v(i + (l + 1) * 3.5, 14 - sin(((l + 1) * PI) / 16) * 4),
+                0.1,
+                black,
+                false,
+              )
+        }
       }
+      for (let y of [0.4, 1]) line(city, v(-57, y), v(57, y), 0.18, ink, false)
     }
-    for (let y of [0.4, 1]) line(city, v(-57, y), v(57, y), 0.18, ink, false)
-  }
   const tile = [0x374961, 0x224754, 0x514857, 0x57322b, 0x30375e][d]
   for (const c of [tile, tile + 0x040403, tile - 0x030303]) {
     const floor = material(c, true)
@@ -280,23 +308,73 @@ function build(scene, d) {
     for (let z = -56; z <= 56; z += 4) {
       box(pick([tile, tile, tile, tile + 0x040403, tile - 0x030303], rand), x, -0.16, z, 3.965, 0.32, 3.965)
     }
-  for (let r of [4, 4.35, 10, 10.35, 54, 54.35]) ring(city, 0xb88951, 0, 0.028, 0, r)
-  for (let j = 0; j < 32; j++) {
-    let a = (j * TAU) / 32
-    box(gold, sin(a) * 9.2, 0.026, cos(a) * 9.2, 0.24, 0.03, j % 4 ? 0.8 : 2.3, 0, a)
-  }
-  for (let k of [-1, 1])
-    for (let v of [4.5, 4.86, 54, 54.3]) {
-      box(gold, k * v, 0.03, 0, 0.105, 0.04, 115)
-      box(gold, 0, 0.047, k * v, 115, 0.035, 0.105)
+  if (d === 0) {
+    for (let r of [4, 4.35, 10, 10.35, 54, 54.35]) ring(city, 0xb88951, 0, 0.028, 0, r)
+    for (let j = 0; j < 32; j++) {
+      let a = (j * TAU) / 32
+      box(gold, sin(a) * 9.2, 0.026, cos(a) * 9.2, 0.24, 0.03, j % 4 ? 0.8 : 2.3, 0, a)
     }
+    for (let k of [-1, 1])
+      for (let v of [4.5, 4.86, 54, 54.3]) {
+        box(gold, k * v, 0.03, 0, 0.105, 0.04, 115)
+        box(gold, 0, 0.047, k * v, 115, 0.035, 0.105)
+      }
+  } else if (d === 2 || d === 4) {
+    for (const k of [-1, 1]) {
+      for (const v of [1.15, 2.68, 9.3])
+        box(d === 2 ? gold : lamp, v * k, 0.023, 0, 0.1, 0.038, 115, 0, 0, 0, true)
+      for (let j = -27; j <= 27; j++) {
+        if (d === 4) box(0x171829, 5.6 * k, 0.026, j * 2.1, 4.4, 0.035, 0.34)
+        else box(0xbb6452, 6.5 * k, 0.022, j * 2.08, 6, 0.038, 2)
+      }
+      if (d === 4) for (const x of [4.3, 6.9]) box(0x7892a6, x * k, 0.088, 0, 0.18, 0.11, 115)
+    }
+  } else if (d === 3) {
+    for (let i = 0; i < 48; i++) {
+      let x = rand() * 86 - 43,
+        z = rand() * 86 - 43
+      for (let j = 0; j < 6; j++) {
+        const dx = rand() * 6 - 3,
+          dz = rand() * 6 - 3
+        line(city, vec(x, 0.007, z), vec(x + dx, 0.007, z + dz), 0.12, 0xff7017)
+        x += dx
+        z += dz
+      }
+    }
+  }
   const { blocks, pads } = layout(d)
   for (let [x, z] of pads) {
+    if (blocks.some(([bx, bz, w, l]) => abs(bx - x) < w / 2 && abs(bz - z) < l / 2)) continue
     part(city, 'rod', ink, x, 0.06, z, 5.6, 0.18, 5.6)
     for (let r of [1, 1.85, 2.61]) ring(city, 0x5effe8, x, 0.16, z, r)
     for (let i of [-1, 1]) box(0x62ffed, x + i * 0.32, 0.18, z, 0.85, 0.05, 0.2, 0, -i * 0.65, 0, true)
   }
   for (let [x, z, w, l, h] of blocks) {
+    if (d) {
+      const color = [0, 0x734332, 0x894436, 0x382633, 0x253451][d]
+      box(color, x, h * 0.5, z, w, h, l)
+      box(d === 1 ? 0xb67847 : tile, x, h - 0.11, z, w + 0.02, 0.24, l + 0.02)
+      if (d === 1) {
+        for (let j = 1; j < w; j++) box(0x643929, x - w * 0.5 + j, h + 0.02, z, 0.046, 0.02, l)
+        for (let i of [-1, 1])
+          for (let j of [-1, 1])
+            part(city, 'rod', ink, x + i * w * 0.46, h / 2, z + j * l * 0.46, 0.56, h + 0.5, 0.56)
+      } else if (d === 2) {
+        box(ink, x, h - 0.36, z, w + 0.13, 0.5, l + 0.13)
+        for (let j = 1; j < w; j += 1.5)
+          for (let k of [-1, 1]) box(gold, x - w / 2 + j, h * 0.5, z + k * l * 0.5, 0.14, h, 0.18)
+      } else if (d === 3) {
+        for (let j = 1; j < w; j += 1.5)
+          for (let k of [-1, 1])
+            part(city, 'rod', ink, x - w / 2 + j, h * 0.47, z + k * (l * 0.5 - 0.38), 1.45, h * 0.93, 1.45)
+      } else {
+        for (let j = 1; j < l; j += 2.1)
+          for (let k of [-1, 1])
+            box(ivory, x + k * w * 0.5, h * 0.58, z - l / 2 + j, 0.11, 1.2, 1.52, 0, 0, 0, true)
+      }
+      box(lamp, x, h - 0.16, z, w + 0.18, 0.1, l + 0.18, 0, 0, 0, true)
+      continue
+    }
     box(0x27384a, x, h / 2, z, w, h, l)
     box(lamp, x, h - 0.19, z, w + 0.25, 0.062, l + 0.25, 0, 0, 0, true)
     for (let y of [0.2, h - 0.46, h - 0.1]) {
@@ -355,6 +433,154 @@ export class World {
     resize()
     this.labels = document.getElementById('labels')
   }
+  // The curtain call is rendered in the combat canvas, with the actual party.
+  // Keep the actor rigs and shared materials alive when the scene changes.
+  curtain(game) {
+    this.closeCurtain()
+    for (const anim of this.canvas.getAnimations()) anim.cancel()
+    const scene = new T.Scene(),
+      camera = new T.PerspectiveCamera(34, 1, 0.04, 620)
+    const sky = firmament(scene, 0)
+    const colors = sky.material.uniforms
+    colors.haze.value.set(0xffce86)
+    colors.sun.value.set(0xff9648)
+    colors.zenith.value.set(0x5a476e)
+    scene.fog = new T.FogExp2(0xfeae75, 0.028)
+    const sun = new T.DirectionalLight(0xffdaaa, 2.52)
+    sun.position.set(5, 4, 3)
+    const rim = new T.DirectionalLight(0xff9445, 5)
+    rim.position.set(-2, 3, -4)
+    scene.add(new T.HemisphereLight(0xfff6ee, 0x8987af, 1.39), sun, rim)
+    const station = new T.Group(),
+      train = new T.Group()
+    scene.add(station, train)
+    const box = (...a) => part(station, 'box', ...a)
+    box(ink, 0, -0.16, 0, 32, 0.3, 9)
+    for (let j = -11; j <= 11; j++) box(0x806351, 0, 0, j * 0.36, 32, 0.012, 0.01)
+    for (const z of [-2.5, -2.7]) box(gold, 0, 0.004, z, 32, 0.018, 0.083)
+    for (let j = 0; j < 44; j++) {
+      const x = (j - 22) * 1.35,
+        h = 2.1 + 2.1 * sin(j * 21.33) + 2 * sin(j * 8.38),
+        z = -22 - 4 * cos(j * 11)
+      box(0x342433, x, h * 0.5 - 3, z, 1.31, 6 + h, 2.1)
+      part(station, 'cone', 0x241d31, x, h + 0.37, z, 1.87, 1.02, 2.5)
+      for (let k = 0; k < 5; k++)
+        if (sin(k * 21 + j * 5) > 0)
+          box(ivory, x + 0.28, h - 0.4 - 0.62 * k, z + 1.08, 0.14, 0.25, 0.08, 0, 0, 0, true)
+    }
+    // A brass station clock framing the party against the first sunrise.
+    part(station, 'circle', 0xffecac, 5.6, 3.65, -13, 3.5, 3.5, 1, 0, 0, 0, true)
+    for (let rad of [3.8, 4.05, 4.14]) ring(station, 0xffbf64, 5.6, 3.65, -12.97, rad).rotation.x = 0
+    for (let j = 0; j < 60; j++) {
+      const a = (j * PI) / 30
+      box(
+        0xffda8b,
+        5.6 + cos(a) * 4.33,
+        3.65 + sin(a) * 4.33,
+        -12.96,
+        j % 5 ? 0.11 : 0.38,
+        0.046,
+        0.042,
+        0,
+        0,
+        a,
+        true,
+      )
+    }
+    for (let i = 0; i < 7; i++) {
+      const x = i * 5.4
+      part(train, 'box', 0x582435, x, 0.5, 0, 5.2, 2.15, 1.9)
+      part(train, 'box', 0x241926, x, 1.62, 0, 5.3, 0.2, 2.1)
+      part(train, 'box', 0xd29552, x, 0.35, 1, 5.22, 0.084, 0.08)
+      for (let j = -3; j <= 3; j++)
+        part(train, 'box', 0xffd77b, x + j * 0.67, 1, 1, 0.51, 0.62, 0.04, 0, 0, 0, true)
+    }
+    batch(train)
+    batch(station)
+    const lights = []
+    for (let j = 0; j < 44; j++) {
+      const glow = part(scene, 'gem', j % 2 ? 0xffca5a : ivory, 0, 0, 0, 0.016, 0.037, 0.016, 0, 0, 0, true)
+      lights.push(glow)
+    }
+    const cast = game.ps.map((p) => {
+      const actor = this.units.get('p' + p.id)
+      scene.add(actor.g)
+      actor.g.visible = true
+      const shadow = part(scene, 'circle', black, 0, 0.02, 0, 0.58, 0.32, 1, -PI / 2)
+      shadow.material = shade
+      return {
+        actor,
+        shadow,
+        pose: {
+          ...p,
+          ground: true,
+          showPose: true,
+          swim: false,
+          hp: p.max,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          yaw: 0,
+          pitch: 0,
+          buff: {},
+          sliding: false,
+          rope: null,
+          resetPreview: true,
+        },
+      }
+    })
+    let start, prev
+    this.finale = {
+      draw: (now) => {
+        start ??= now
+        prev ??= now
+        const t = (now - start) / 1000,
+          dt = min(0.055, (now - prev) / 1000 || 1 / 60)
+        prev = now
+        camera.aspect = this.camera.aspect
+        camera.updateProjectionMatrix()
+        const n = cast.length
+        const dist = max(4.18, (n * 0.99 + 0.53) / (0.352 * camera.aspect)) + 0.84 * Math.exp(-t * 0.68)
+        camera.position.set(0.18 * sin(t * 0.28), 1.08 + 0.12 * Math.exp(-t), dist)
+        camera.lookAt(0, 1.02, 0)
+        sky.position.copy(camera.position)
+        sky.material.uniforms.time.value = t
+        train.position.set(17 - ((t * 3.25) % 71), 0, -7)
+        for (const [j, m] of lights.entries()) {
+          m.position.set(
+            1.1 + sin(j * 31) * 4.8 + 0.35 * sin(t * 0.8 + j),
+            ((j * 0.76 + t * (0.16 + 0.063 * sin(j))) % 4) - 0.48,
+            cos(j * 7.7) * 3 - 1.5,
+          )
+          m.rotation.y = t * 2 + j
+          m.rotation.z = sin(t + j)
+        }
+        for (const [j, { actor, shadow, pose }] of cast.entries()) {
+          const offset = j - (n - 1) / 2
+          const x = dist * camera.aspect * 0.119 + offset * 1.05,
+            z = -abs(offset) * 0.29
+          actor.g.position.set(x, 0, z)
+          actor.g.rotation.y = PI - 0.12 + offset * 0.125 + 0.055 * sin(t * 0.55 + j)
+          shadow.position.set(x, 0.018, z)
+          actor.animate(pose, t + 1.4 * j, dt, true)
+          pose.resetPreview = false
+        }
+        this.renderer.render(scene, camera)
+      },
+      dispose: () => {
+        for (const obj of [train, station]) obj.children.forEach((m) => m.dispose())
+        sky.geometry.dispose()
+        sky.material.dispose()
+      },
+    }
+  }
+  celebrate(now) {
+    this.finale?.draw(now)
+  }
+  closeCurtain() {
+    this.finale?.dispose()
+    this.finale = null
+  }
   reset(d) {
     if (d !== this.stage) {
       this.stage = d
@@ -376,6 +602,8 @@ export class World {
     this.dynamic = new T.Group()
     this.scene.add(this.dynamic)
     this.units = new Map()
+    this.boom = 4
+    this.bank = 0
     this.playback = new Playback()
     this.labels.innerHTML = ''
     this.fx = []
@@ -410,7 +638,7 @@ export class World {
       let ally = a.h !== undefined,
         id = (ally ? 'p' : 'm') + a.id
       const u = add(id, () => {
-        let o = ally ? createHero(a.h) : createEnemy(a.type, bossRig[this.stage])
+        let o = ally ? createHero(a.h) : createEnemy(a.type, bossRig[game.stage])
         o.g.position.copy(xyz(a))
         const trail = ally ? wake(g, heroes[a.h].color) : null
         return {
@@ -477,7 +705,7 @@ export class World {
         c = beacon ? 0xffcf62 : drops[a.kind][1]
       const u = add((beacon ? 'signal' : 'loot') + a.id, () => {
         const g = new T.Group()
-        ring(g, c, 0, 0, 0, beacon ? 4 : 1.15)
+        ring(g, c, 0, 0, 0, a.tram ? 8 : a.hold ? 6 : beacon ? 4 : 1.15)
         part(
           g,
           'gem',
@@ -496,16 +724,30 @@ export class World {
         if (beacon) part(g, 'rod', c, 0, 10, 0, 0.19, 20, 0.19, 0, 0, 0, true)
         else if (a.kind === 'heal')
           for (const r of [0, PI / 2]) part(g, 'box', ivory, 0, 1, 0, 0.12, 0.89, 0.86, 0, 0, r, true)
+        let carriage
+        if (a.tram) {
+          carriage = new T.Group()
+          g.add(carriage)
+          boxTram(carriage)
+        }
+        if (a.dive) part(g, 'gem', 0xffbd37, 0, -2.95, 0, 1.8, 1.8, 1.8, 0, 0, 0, true)
+        if (a.seal)
+          for (let j = 0; j < 3; j++) {
+            const seal = ring(g, 0xffab48, 0, 2.4, 0, 2.3)
+            seal.rotation.set(0.23, j * 1.047, 0)
+          }
         if (beacon) {
           const el = document.createElement('span')
           el.className = 'signal'
           this.labels.append(el)
-          return { g, el, beacon }
+          return { g, el, beacon, carriage }
         }
         return { g }
       })
       u.g.position.set(a.x, Math.max(a.y, game.mission.water) + 0.14, a.z)
-      u.g.rotation.y = game.time * 2.35
+      if (u.carriage) u.carriage.visible = Math.hypot(a.x - p.x, a.z - p.z) > 2.65
+      u.node = a
+      u.g.rotation.y = a.tram ? 0 : game.time * 2.35
       u.g.children[1].position.y = (beacon ? 3 : 1) + 0.19 * sin(game.time * 4)
     }
     for (let a of game.bullets) {
@@ -568,6 +810,22 @@ export class World {
       c = e.c,
       g = this.dynamic
     const fx = (m, life, fn) => this.fx.push({ m, life, t: 0, fn })
+    if (e.t === 'splash' || e.t === 'phase' || e.t === 'break' || e.t === 'unlock') {
+      for (let j = 0; j < 14; j++) {
+        const angle = (j * TAU) / 14,
+          range = e.r * (0.65 + 0.28 * sin(j * 71)),
+          height = e.t === 'splash' ? 1.32 : 3.2
+        const m = part(g, 'orb', c, 0, 0, 0, 0.12, 0.16, 0.12, 0, 0, 0, true)
+        fx(m, 0.59, (t) => {
+          m.position.set(
+            e.x + sin(angle) * range * t,
+            e.y + (e.t === 'splash' ? 1 : 0) + 4 * height * t * (1 - t),
+            e.z + cos(angle) * range * t,
+          )
+          m.scale.setScalar((1 - t) * 0.24)
+        })
+      }
+    }
     if (e.t === 'burst') {
       const flash = ring(g, c, e.x, e.y + 0.14, e.z, e.r)
       fx(flash, 0.47, (t) => {
@@ -680,10 +938,14 @@ export class World {
         break
       }
     }
+    // Ease the boom back out of a wall, while retracting immediately on contact.
+    const reach = cam.position.distanceTo(focus)
+    this.boom = min(reach, (this.boom ?? reach) + (reach - (this.boom ?? reach)) * (1 - Math.exp(-dt * 8)))
+    cam.position.copy(focus).addScaledVector(dir, -this.boom)
     cam.lookAt(focus.clone().add(dir))
     cam.rotateZ(-this.bank * 0.043)
     cam.updateMatrixWorld()
-    this.weather?.draw(sec, game.mission, p, dt)
+    this.weather?.draw(sec, game.mission, p, dt, game.ps)
     this.env.dome.material.uniforms.time.value = sec
     this.env.leaves.material.uniforms.time.value = sec
     this.env.dome.position.copy(cam.position)
@@ -691,7 +953,17 @@ export class World {
       if (u.beacon) {
         const v = u.g.position
         const distance = Math.round(Math.hypot(v.x - p.x, v.z - p.z))
-        this.project(u.el, v.clone().add(vec(0, 4.9, 0)), true, '◆ ' + distance + ' m')
+        const node = u.node
+        const title = node.hold
+          ? 'Hold ' + Math.floor(node.progress * 100) + '%'
+          : node.tram
+            ? 'Tram ' + Math.floor(node.progress * 100) + '%'
+            : node.dive
+              ? 'Dive · C'
+              : node.seal
+                ? 'Break seal'
+                : 'Signal'
+        this.project(u.el, v.clone().add(vec(0, 4.9, 0)), true, title + ' · ' + distance + ' m')
       }
       if (!u.body) continue
       let m = u.g,
@@ -701,7 +973,11 @@ export class World {
       u.shadow.position.set(v.x, this.ground(v) + 0.075, v.z)
       u.shadow.scale.set(r * 0.93, r * 0.69, 1)
       if (u.ally) {
-        m.rotation.y = -a.yaw
+        // Turn through the shortest arc while the reticle stays on the input ray.
+        const lag = (u.facing ?? -a.yaw) + a.yaw
+        u.facing =
+          -a.yaw + Math.max(-0.21, Math.min(0.21, Math.atan2(sin(lag), cos(lag)) * Math.exp(-23 * dt)))
+        m.rotation.y = u.facing
         m.visible = u !== main || cam.position.distanceTo(focus) > 1.3
         u.animate(a, sec, dt)
         u.trail.draw(v, a, cam, dt)

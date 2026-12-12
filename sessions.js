@@ -107,6 +107,10 @@ export function createHost(nextCode, clock = () => performance.now()) {
     for (let r of rooms.values()) {
       const g = r.game
       if (!g || r.paused) continue
+      if (g.state === 'travel' && clock() >= r.deadline) {
+        r.deadline = 0
+        g.next()
+      }
       if (g.state === 'draft') {
         if (clock() >= r.deadline) {
           for (const p of g.ps)
@@ -122,8 +126,8 @@ export function createHost(nextCode, clock = () => performance.now()) {
         }
       }
       g.step(1 / 60)
-      if (g.state === 'draft' && !r.deadline) {
-        r.deadline = clock() + DRAFT_MS
+      if (['draft', 'travel'].includes(g.state) && !r.deadline) {
+        r.deadline = clock() + (g.state === 'travel' ? 2250 : DRAFT_MS)
         for (const p of g.ps) p.autoPick = null
       }
       if (frame % (g.state === 'play' ? 2 : 8)) continue

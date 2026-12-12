@@ -47,6 +47,7 @@ function connect(i) {
         m.ps.map((q) => Math.round(q.damage)),
       )
     }
+    if (m.state === 'travel') return
     if (m.state === 'draft') {
       if (p.choice && m.wave !== s.picked) {
         const key =
@@ -73,20 +74,24 @@ function connect(i) {
       done = true
       assert.equal(m.state, 'won')
       assert(fifth)
-      assert(m.ps.every((q) => q.damage > 0 && Object.values(q.items).reduce((a, b) => a + b, 0) === 24))
-      console.log('Four clients won, 24 picks each, fifth player rejected.')
+      assert(m.ps.every((q) => q.damage > 0 && Object.values(q.items).reduce((a, b) => a + b, 0) === 8))
+      console.log('Four clients won, 8 picks each, fifth player rejected.')
       for (let c of cs) c.close()
       return
     }
     const targets = m.ms.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))
     const target = m.mission.beacons[i % m.mission.beacons.length]
     if (target) {
+      const d = Math.hypot(target.x - p.x, target.z - p.z)
+      const near = d < (target.tram || target.hold ? 4 : 2.5)
+      const aim = near && targets.length ? targets[0] : target
       send(s, 'input', {
-        w: true,
-        jump: true,
+        w: !near,
+        jump: !target.dive && !near,
+        slide: !!target.dive && near,
         fire: true,
-        yaw: Math.atan2(target.x - p.x, p.z - target.z),
-        pitch: -0.06,
+        yaw: Math.atan2(aim.x - p.x, p.z - aim.z),
+        pitch: near ? Math.atan2(aim.y - p.y - 1.85, Math.hypot(aim.x - p.x, aim.z - p.z)) : -0.06,
       })
       return
     }

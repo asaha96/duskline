@@ -557,11 +557,11 @@ export function createHero(h) {
     const smooth = (x, y, k = 13) => x + (y - x) * (1 - Math.exp(-dt * k))
     const speed = Math.hypot(a.vx, a.vz)
     stand = smooth(stand, display && a.showPose ? 1 : 0, 7)
-    if (wasAir && a.ground) {
+    if (wasAir && a.ground && !a.swim) {
       landed = 0
       impact = Math.min(1, 0.31 + fall * 0.039)
     }
-    wasAir = !a.ground
+    wasAir = !a.ground && !a.swim
     fall = Math.max(0, -a.vy || 0)
     landed += dt
     const landing = impact * (landed / 0.082) * Math.exp(1 - landed / 0.082)
@@ -569,8 +569,8 @@ export function createHero(h) {
     lean = smooth(lean, T.MathUtils.clamp((pace - lastSpeed) / Math.max(0.001, dt * 49), -1, 1), 10)
     lastSpeed = pace
     vertical = smooth(vertical, T.MathUtils.clamp((a.vy || 0) / 15, -1, 1), 16)
-    run = smooth(run, a.ground && !a.sliding ? Math.min(1, pace / 6.5) : 0, 16)
-    air = smooth(air, a.ground ? 0 : 1)
+    run = smooth(run, a.ground && !a.swim && !a.sliding ? Math.min(1, pace / 6.5) : 0, 16)
+    air = smooth(air, a.ground || a.swim ? 0 : 1)
     pull = smooth(pull, a.rope ? 1 : 0)
     slide = smooth(slide, a.sliding ? 1 : 0)
     down = smooth(down, a.hp > 0 ? 0 : 1, a.hp > 0 ? 10 : 3.85)
@@ -579,7 +579,7 @@ export function createHero(h) {
     stride = smooth(stride, (a.vx * sin(a.yaw) - a.vz * cos(a.yaw)) / Math.max(1, speed))
     if (Math.abs(stride) > 0.39) direction = Math.sign(stride)
     cadence = smooth(cadence, direction, 16)
-    phase = (phase + dt * Math.min(2.6, pace * 0.228) * cadence + 1) % 1
+    phase = (phase + dt * Math.min(2.6, pace * (h === 2 ? 0.209 : h === 4 ? 0.247 : 0.228)) * cadence + 1) % 1
     const y = capture(t, phase, run)
     const blink = 1 - 0.97 * Math.exp(-Math.pow((((t + h * 0.53) % 3.71) - 1.82) * 22, 2))
     // Gaze leads the slow head turn. Most of the movement happens between fixations.
@@ -588,7 +588,13 @@ export function createHero(h) {
     gaze.y = smooth(gaze.y, 0.00042 * cos(t * 2.17) + 0.0017 * (a.pitch || 0), 24)
     b.lashes.morphTargetInfluences[0] = 1 - blink
     for (const s of sides) {
-      for (const mesh of [b['sclera' + s], b['lash' + s], b['lid' + s + ':1'], b['lid' + s + ':-1']])
+      for (const mesh of [
+        b['sclera' + s],
+        b['rim' + s],
+        b['lash' + s],
+        b['lid' + s + ':1'],
+        b['lid' + s + ':-1'],
+      ])
         mesh.morphTargetInfluences[0] = 1 - blink
       b['brow' + s].position.y = 0.0012 * sin(t * 2.3 + s)
     }

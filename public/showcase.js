@@ -18,7 +18,7 @@ export function openShowcase(initial, close, action = false) {
   host.querySelector('.modelStage').append(canvas)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(32, 1, 0.1, 20)
-  scene.add(new T.HemisphereLight(0xfff4eb, 0xa0879b, 0.89))
+  scene.add(new T.HemisphereLight(0xfff4eb, 0x917c92, 0.84))
   const sun = (c, x, y, z, v) => {
     const l = new T.DirectionalLight(c, v)
     l.position.set(x, y, z)
@@ -33,8 +33,8 @@ export function openShowcase(initial, close, action = false) {
       l.shadow.radius = 3
     }
   }
-  sun(0xffebd9, 4, 4.8, 5.5, 2.58)
-  sun(0xaccaff, -3, 1, 2, 0.72)
+  sun(0xffebd9, 4, 3.95, 4.2, 2.74)
+  sun(0xaccaff, -3, 1, 2, 0.61)
   sun(0xffbc88, -2, 2, -4, 4.63)
   const platform = new T.Mesh(
     new T.CylinderGeometry(1.23, 1.26, 0.094, 80),

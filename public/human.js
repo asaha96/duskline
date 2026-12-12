@@ -90,15 +90,19 @@ function skinMaterial(metalness, roughness) {
           '#include <color_fragment>',
           `
     #include <color_fragment>
-    float grain=sin(1900.*coord.y)*sin(1420.*(coord.x-coord.z));
-    diffuseColor.rgb*=.97+.046*grain;
+    float zoom=1.-smoothstep(.0002,.0017,length(fwidth(coord)));
+    float grain=sin(1750.*coord.y+sin(1270.*coord.x))*sin(1420.*(coord.x-coord.z))*zoom;
+    float fold=abs(sin(136.*coord.y+sin(coord.x*31.)*2.+coord.z*43.));
+    float cuff=exp(-abs(coord.y-1.165)*16.)+.8*exp(-abs(coord.y-.46)*19.);
+    diffuseColor.rgb*=1.-.135*pow(fold,6.)*cuff;
+    diffuseColor.rgb*=.974+.11*grain;
    `,
         )
         .replace(
           '#include <opaque_fragment>',
           `
     float rim=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);
-    outgoingLight+=rim*vec3(.11,.158,.22);
+    outgoingLight+=rim*vec3(.065,.087,.12);
     #include <opaque_fragment>`,
         )
   }
@@ -107,7 +111,7 @@ function skinMaterial(metalness, roughness) {
 const materials = []
 function fabric(h, c, trim) {
   if (materials[h]) return materials[h]
-  const m = skinMaterial(0.22, 0.49),
+  const m = skinMaterial(0.1, 0.63),
     base = m.onBeforeCompile
   m.customProgramCacheKey = () => 'panelShader'
   m.onBeforeCompile = (shader) => {
